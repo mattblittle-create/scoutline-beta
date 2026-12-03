@@ -6,7 +6,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ACADEMIC_AREA_OPTIONS } from "@/app/lib/academics/academicAreas";
 import { getAcademicAreaMatches } from "@/app/lib/academics/getAcademicAreaMatches";
-import { canUseAdvancedPlayerFeatures, normalizePlanTier } from "@/app/lib/visibility";
+import { canUseAdvancedPlayerFeatures, canUseProgramFitScore, normalizePlanTier } from "@/app/lib/visibility";
+import { LockedPlanFeature, PLAN_UPGRADED_EVENT } from "@/app/components/billing/PlanUpgrade";
 
 const TUITION_MAX = 100000;
 
@@ -417,7 +418,9 @@ const [error, setError] = useState("");
 
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [canSaveSchools, setCanSaveSchools] = useState(false);
+  const [playerPlan, setPlayerPlan] = useState(() => normalizePlanTier(null));
+  const canSaveSchools = canUseAdvancedPlayerFeatures(playerPlan);
+  const canSeeProgramFit = canUseProgramFitScore(playerPlan);
 
 const hasAdvancedSearch =
   isLoggedIn &&
@@ -461,7 +464,7 @@ useEffect(() => {
 
       if (!cancelled) {
         setIsLoggedIn(res.ok && !!email);
-        setCanSaveSchools(res.ok && canUseAdvancedPlayerFeatures(normalizePlanTier(data?.user?.hasActiveTeamBilling ? "TEAM" : data?.user?.planTier)));
+        setPlayerPlan(normalizePlanTier(res.ok ? data?.user?.hasActiveTeamBilling ? "TEAM" : data?.user?.planTier : null));
       }
     } catch {
       if (!cancelled) {
@@ -475,9 +478,11 @@ useEffect(() => {
   }
 
   checkAuth();
+  window.addEventListener(PLAN_UPGRADED_EVENT, checkAuth);
 
   return () => {
     cancelled = true;
+    window.removeEventListener(PLAN_UPGRADED_EVENT, checkAuth);
   };
 }, []);
 
@@ -666,6 +671,7 @@ if (!cancelled && profileMajors.length) {
   control,
   maxTuition,
   isLoggedIn,
+  canSeeProgramFit,
   shouldSearch,
   didLoadProfileMajors,
 ]);
@@ -1032,7 +1038,7 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
     All Results
   </button>
 
-  {canSaveSchools && (
+  {canSaveSchools ? (
     <button
       type="button"
       onClick={() => setShowSavedOnly(true)}
@@ -1044,7 +1050,7 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
     >
       Saved Programs
     </button>
-  )}
+  ) : isLoggedIn ? <LockedPlanFeature feature="Target Schools List" plan="ALL_AMERICAN" /> : null}
   <select
     value={sortBy}
     onChange={(e) => setSortBy(e.target.value)}
@@ -1120,7 +1126,7 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
     >
       ★
     </button>
-  ) : null}
+  ) : isLoggedIn ? <LockedPlanFeature feature="Save school to Target Schools List" plan="ALL_AMERICAN" compact /> : null}
 </h2>
                     <div style={{ marginTop: 6, color: "#475569", fontWeight: 700 }}>
                       {[college.city, college.state].filter(Boolean).join(", ") || "Location TBD"}
@@ -1128,7 +1134,8 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
                   </div>
 
 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-  {isLoggedIn && college.truthFit ? (
+  {isLoggedIn && !canSeeProgramFit && <LockedPlanFeature feature="Program Fit Score" plan="WALK_ON" />}
+  {isLoggedIn && canSeeProgramFit && college.truthFit ? (
     <span
       style={{
         ...truthFitPillStyle,

@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/notification-emails",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/billing/player-plan-changes",
+      "schedule": "0 * * * *"
     }
   ]
 }

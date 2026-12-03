@@ -6,7 +6,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "start": "next start",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build",
+    "vercel-build": "prisma generate && node scripts/migrate-vercel-production.mjs && next build",
     "prisma:generate": "prisma generate",
     "prisma:deploy": "prisma migrate deploy",
     "db:seed": "tsx ./prisma/seed_discounts.ts",

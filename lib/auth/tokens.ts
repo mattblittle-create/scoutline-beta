@@ -6,12 +6,14 @@ import { prisma } from "@/lib/prisma";
 export type VerificationTokenPurpose =
   | "VERIFY_EMAIL"
   | "RESET_PASSWORD"
+  | "PARENT_SETUP"
   | "SET_PASSWORD";
 
 const DEFAULT_TTL_MINUTES: Record<VerificationTokenPurpose, number> = {
   VERIFY_EMAIL: 60 * 24,       // 24 hours
   RESET_PASSWORD: 60,          // 1 hour
   SET_PASSWORD: 60 * 24 * 3,   // 3 days
+  PARENT_SETUP: 60 * 24 * 3,
 };
 
 export function generateRawToken() {
@@ -26,6 +28,7 @@ export async function createVerificationToken(args: {
   email: string;
   purpose: VerificationTokenPurpose;
   ttlMinutes?: number;
+  parentPlayerEmail?: string;
 }) {
   const email = String(args.email || "").trim().toLowerCase();
   const purpose = args.purpose;
@@ -46,6 +49,7 @@ export async function createVerificationToken(args: {
       email,
       tokenHash,
       purpose,
+      parentPlayerEmail: args.parentPlayerEmail,
       expiresAt,
     },
     select: {
@@ -89,6 +93,7 @@ export async function findValidVerificationToken(args: {
       purpose: true,
       expiresAt: true,
       consumedAt: true,
+      parentPlayerEmail: true,
       createdAt: true,
       updatedAt: true,
     },

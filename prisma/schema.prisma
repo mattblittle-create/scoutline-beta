@@ -65,6 +65,7 @@ model VerificationToken {
   email      String
   tokenHash  String
   purpose    TokenPurpose
+  parentPlayerEmail String?
   expiresAt  DateTime
   consumedAt DateTime?
   createdAt  DateTime     @default(now())
@@ -284,6 +285,7 @@ model PlayerProfile {
   playerBillingCadence    String                 @default("monthly")
   playerBillingStatus     String                 @default("Active")
   playerPlanTier          Plan                   @default(REDSHIRT)
+  requestedPlayerPlanTier Plan?
   playerCancelEffectiveAt DateTime?
   playerCancelRequestedAt DateTime?
   coachInvites            CoachInvite[]
@@ -292,6 +294,8 @@ model PlayerProfile {
   parentLinks             ParentPlayerLink[]
   playerBillingProfile    PlayerBillingProfile?
   playerInvoices          PlayerInvoice[]
+  planUpgradeRequests     PlayerPlanUpgrade[]
+  videoUploadSlots        PlayerVideoUploadSlot[]
   ownerTeam               Team?                  @relation(fields: [ownerTeamId], references: [id])
   user                    User?                  @relation(fields: [userId], references: [id])
   changeLogs              ProfileChangeLog[]
@@ -305,6 +309,41 @@ model PlayerProfile {
   @@index([email])
   @@index([ownerTeamId])
   @@index([playerPlanTier])
+}
+
+model PlayerPlanUpgrade {
+  id                     String        @id @default(cuid())
+  playerProfileId        String
+  playerProfile          PlayerProfile @relation(fields: [playerProfileId], references: [id], onDelete: Cascade)
+  requesterUserId        String
+  fromPlan               Plan
+  toPlan                 Plan
+  kind                   String        @default("UPGRADE")
+  effectiveAt            DateTime?
+  status                 String        @default("AWAITING_APPROVAL")
+  approverUserId         String?
+  amountCents            Int?
+  cardFeeCents           Int?
+  processorTransactionId String?
+  paymentReference       String?       @unique
+  expiresAt              DateTime
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([playerProfileId, status])
+  @@index([status, effectiveAt])
+}
+
+model PlayerVideoUploadSlot {
+  id              String        @id @default(cuid())
+  playerProfileId String
+  playerProfile   PlayerProfile @relation(fields: [playerProfileId], references: [id], onDelete: Cascade)
+  actorUserId     String
+  draftId         String
+  expiresAt       DateTime
+
+  @@unique([playerProfileId, draftId])
+  @@index([playerProfileId, expiresAt])
 }
 
 model PublicProfileCache {
@@ -533,6 +572,7 @@ model PlayerBillingProfile {
 model PlayerInvoice {
   id                     String               @id @default(cuid())
   playerProfileId        String
+  requestedPlanTier      Plan?
   status                 InvoiceStatus        @default(UPCOMING)
   cadence                String               @default("monthly")
   periodStart            DateTime
@@ -1053,6 +1093,7 @@ model Payout {
 }
 
 enum TokenPurpose {
+  PARENT_SETUP
   VERIFY_EMAIL
   RESET_PASSWORD
   SET_PASSWORD

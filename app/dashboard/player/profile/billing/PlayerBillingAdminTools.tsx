@@ -13,6 +13,7 @@ type Props = {
   currentPlan: string; // "REDSHIRT" | "WALK_ON" | "ALL_AMERICAN"
   currentCadence: "monthly" | "annual";
   derivedStatus: "Active" | "PastDue" | "Canceled" | "Trial" | string;
+  canSetPlan?: boolean;
 };
 
 const PLAN_OPTIONS = [
@@ -115,6 +116,7 @@ export default function PlayerBillingAdminTools(props: Props) {
           <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Plan Tier</div>
           <select
             value={plan}
+            disabled={!props.canSetPlan}
             onChange={(e) => setPlan(e.target.value)}
             style={{
               marginTop: 6,
@@ -189,7 +191,7 @@ export default function PlayerBillingAdminTools(props: Props) {
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", marginTop: 12 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button
+          {props.canSetPlan && <button
             type="button"
             onClick={onSave}
             disabled={busy}
@@ -204,7 +206,7 @@ export default function PlayerBillingAdminTools(props: Props) {
             }}
           >
             {busy ? "Saving…" : "Save Plan"}
-          </button>
+          </button>}
 
           {msg ? <span style={{ color: msg === "Saved!" ? "#15803d" : "#b91c1c", fontWeight: 800 }}>{msg}</span> : null}
         </div>

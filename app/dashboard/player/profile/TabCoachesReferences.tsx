@@ -1,6 +1,8 @@
 // app/dashboard/player/profile/TabCoachesReferences.tsx
 "use client";
 
+import { LockedPlanFeature } from "@/app/components/billing/PlanUpgrade";
+
 import React, { useEffect, useMemo, useState } from "react";
 import type { CoachRef as PlayerCoachRef } from "@/app/lib/types/player";
 
@@ -323,6 +325,7 @@ const TabCoachesReferences = React.forwardRef<CoachesHandle, Props>(function Tab
             The Redshirt plan doesn’t include References. Upgrade to Walk-On, All-American, or Teams to enable these
             features.
           </p>
+          <LockedPlanFeature feature="Coach References" plan="WALK_ON" />
         </div>
       ) : (
         <>

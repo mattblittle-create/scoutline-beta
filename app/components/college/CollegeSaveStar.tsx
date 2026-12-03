@@ -3,6 +3,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { LockedPlanFeature, PLAN_UPGRADED_EVENT } from "@/app/components/billing/PlanUpgrade";
 
 type Props = {
   collegeId: string;
@@ -63,9 +64,11 @@ export default function CollegeSaveStar({ collegeId }: Props) {
     }
 
     checkAuthAndSaved();
+    window.addEventListener(PLAN_UPGRADED_EVENT, checkAuthAndSaved);
 
     return () => {
       cancelled = true;
+      window.removeEventListener(PLAN_UPGRADED_EVENT, checkAuthAndSaved);
     };
   }, []);
 
@@ -99,7 +102,8 @@ export default function CollegeSaveStar({ collegeId }: Props) {
     }
   }
 
-  if (!authChecked || !canSaveSchools) return null;
+  if (!authChecked || !isLoggedIn) return null;
+  if (!canSaveSchools) return <LockedPlanFeature feature="Save school to Target Schools List" plan="ALL_AMERICAN" compact />;
 
   return (
     <button

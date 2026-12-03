@@ -114,6 +114,7 @@ export default async function ParentNotificationsPage() {
 
                   <div style={notificationTitle}>{item.title}</div>
                   <div style={notificationSummary}>{item.summary}</div>
+                  {item.actionPath && <Link href={item.actionPath}>Review billing change</Link>}
                   <div style={notificationDate}>{fmt(item.createdAt)}</div>
                 </article>
               );

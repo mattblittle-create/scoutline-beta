@@ -69,13 +69,14 @@ function ParentPasswordPageInner() {
     async function run() {
       if (!token) {
         setCheckingToken(false);
-        setTokenValid(Boolean(emailFromQuery));
+        setTokenValid(false);
+        setError("Open the secure parent setup link from your email.");
         return;
       }
 
       try {
         const res = await fetch(
-          `/api/auth/validate-token?purpose=SET_PASSWORD&token=${encodeURIComponent(token)}`,
+          `/api/auth/validate-token?purpose=PARENT_SETUP&token=${encodeURIComponent(token)}`,
           { cache: "no-store" }
         );
 

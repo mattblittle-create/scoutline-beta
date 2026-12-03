@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { canUseAdvancedPlayerFeatures, canUsePaidPlayerProfileFields, effectivePlayerPlan } from "@/app/lib/visibility";
+import { registeredVideoEdits } from "@/lib/playerVideoUploads";
 
 type RouteProps = {
   params: {
@@ -64,6 +65,7 @@ export async function PATCH(req: NextRequest, { params }: RouteProps) {
             data: true,
             playerPlanTier: true,
             hasActiveTeamBilling: true,
+            playerCancelEffectiveAt: true,
           },
         },
       },
@@ -75,12 +77,17 @@ export async function PATCH(req: NextRequest, { params }: RouteProps) {
         { status: 404 }
       );
     }
+    if (link.playerProfile.playerCancelEffectiveAt && link.playerProfile.playerCancelEffectiveAt <= new Date()) {
+      return NextResponse.json({ ok: false, error: "This player profile is no longer active." }, { status: 403 });
+    }
 
     const incoming = asRecord(await req.json().catch(() => ({})));
     const existing = asRecord(link.playerProfile.data);
     const plan = effectivePlayerPlan(link.playerProfile);
+    // This editor submits canonical flat fields. Legacy containers remain read-only.
+    for (const key of ["profile", "normalized", "academics", "athletics", "planTier"]) delete incoming[key];
     if (!canUsePaidPlayerProfileFields(plan)) {
-      for (const key of ["gpa", "gpaScale", "sat", "act", "hsScheduleUrl", "hsSchedulePrivate", "travelTeamScheduleUrl", "travelTeamSchedulePrivate"]) {
+      for (const key of ["gpa", "gpaScale", "sat", "act", "hsScheduleUrl", "hsSchedulePrivate", "travelTeamScheduleUrl", "travelTeamSchedulePrivate", "otherTeamScheduleUrl", "coaches", "references", "coachesReferences", "videoSocial", "externalVideos", "localVideos", "social", "primary"]) {
         delete incoming[key];
       }
       if (Array.isArray(incoming.otherTeams)) {
@@ -91,6 +98,11 @@ export async function PATCH(req: NextRequest, { params }: RouteProps) {
           return { ...team, scheduleUrl: previous?.scheduleUrl ?? "" };
         });
       }
+    }
+    if (Array.isArray(incoming.localVideos)) incoming.localVideos = registeredVideoEdits(incoming.localVideos, existing);
+    if (incoming.videoSocial && typeof incoming.videoSocial === "object") {
+      const media = asRecord(incoming.videoSocial);
+      if (Array.isArray(media.localVideos)) media.localVideos = registeredVideoEdits(media.localVideos, existing);
     }
     if (!canUseAdvancedPlayerFeatures(plan)) {
       for (const key of ["transcriptUrl", "transcriptUrls", "transcripts", "reportCardUrl", "reportCardUrls", "reportCards", "otherAcademicDocs", "additionalDocs", "otherDocs", "academicDocs", "selectedDocuments"]) {

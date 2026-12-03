@@ -1,6 +1,7 @@
 // app/dashboard/player/profile/billing/update-payment/page.tsx
 
 import Link from "next/link";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ async function getPortalUrl(args: {
 
     const res = await fetch(url, {
       cache: "no-store",
+      headers: { cookie: headers().get("cookie") ?? "" },
     });
 
     if (!res.ok) {

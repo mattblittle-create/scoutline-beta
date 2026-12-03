@@ -56,6 +56,7 @@ PlayerProfile: {
   select: {
     id: true,
     playerPlanTier: true,
+    requestedPlayerPlanTier: true,
     hasActivePlayerBilling: true,
     hasActiveTeamBilling: true,
     playerBillingStatus: true,
@@ -104,10 +105,11 @@ PlayerProfile: {
   if (legacyRole === "PARENT") return "/dashboard/parent";
 const playerProfile = (user as any).PlayerProfile || (user as any).playerProfile || null;
 
+const requestedPlan = playerProfile?.requestedPlayerPlanTier ?? playerProfile?.playerPlanTier;
 const selectedPaidPlayerPlan =
   playerProfile &&
   ["WALK_ON", "ALL_AMERICAN"].includes(
-    String(playerProfile.playerPlanTier || "").toUpperCase()
+    String(requestedPlan || "").toUpperCase()
   );
 
 const needsPlayerPayment =
@@ -119,7 +121,7 @@ const needsPlayerPayment =
 if (needsPlayerPayment) {
   return `/onboarding/player/billing?playerProfileId=${encodeURIComponent(
     playerProfile.id
-  )}`;
+  )}&plan=${requestedPlan === "ALL_AMERICAN" ? "all-american" : "walk-on"}`;
 }
 
 if (legacyRole === "PLAYER" && hasPlayerProfile) {

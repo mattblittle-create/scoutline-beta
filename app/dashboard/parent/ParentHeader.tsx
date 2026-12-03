@@ -27,6 +27,28 @@ export default function ParentHeader({
   notificationCount = 0,
 }: Props) {
   const pathname = usePathname();
+  const [unreadCount, setUnreadCount] = React.useState(notificationCount);
+
+  React.useEffect(() => {
+    let active = true;
+    async function refreshCount() {
+      try {
+        const response = await fetch("/api/parent/notifications?countOnly=1", { cache: "no-store" });
+        const data = await response.json();
+        if (active && response.ok && typeof data.unreadCount === "number") setUnreadCount(data.unreadCount);
+      } catch {
+        // Keep the last known count until the connection recovers.
+      }
+    }
+    void refreshCount();
+    const timer = window.setInterval(refreshCount, 30000);
+    window.addEventListener("focus", refreshCount);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshCount);
+    };
+  }, [pathname]);
 
   const basePlayerPath = linkedPlayerProfileId
     ? `/dashboard/parent/player/${encodeURIComponent(
@@ -81,7 +103,7 @@ export default function ParentHeader({
       href: "/dashboard/parent/notifications",
       match: "/dashboard/parent/notifications",
       disabled: !linkedPlayerProfileId,
-      badge: notificationCount > 0 ? notificationCount : null,
+      badge: unreadCount > 0 ? unreadCount : null,
     },
   ];
 

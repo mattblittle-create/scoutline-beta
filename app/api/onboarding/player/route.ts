@@ -84,6 +84,14 @@ export async function POST(req: Request) {
     const fullName = titleCaseName(firstName, lastName);
     const planEnum = mapPlanToEnum(normalizedPlan);
 
+    const existingAccount = await prisma.user.findUnique({
+      where: { email },
+      select: { passwordHash: true },
+    });
+    if (existingAccount?.passwordHash) {
+      return jsonError("This account already exists. Sign in to continue.", 409);
+    }
+
     stage = "upsert-onboarding-draft";
     try {
       const db: any = prisma as any;
@@ -143,6 +151,8 @@ export async function POST(req: Request) {
         },
       });
 
+      if (user.passwordHash) throw new Error("An existing player must sign in.");
+
       const existingProfile = await tx.playerProfile.findUnique({
         where: { email },
         select: {
@@ -172,7 +182,7 @@ export async function POST(req: Request) {
             data: {
               userId: user.id,
               email,
-              playerPlanTier: planEnum as any,
+              requestedPlayerPlanTier: planEnum === "REDSHIRT" ? null : planEnum,
               data: mergedData,
               updatedAt: new Date(),
             },
@@ -189,7 +199,8 @@ export async function POST(req: Request) {
               hasActivePlayerBilling: false,
               hasActiveTeamBilling: false,
               billingConflictFlag: false,
-              playerPlanTier: planEnum as any,
+              playerPlanTier: "REDSHIRT",
+              requestedPlayerPlanTier: planEnum === "REDSHIRT" ? null : planEnum,
               playerBillingCadence: "monthly",
               playerBillingStatus:
                 PLAYER_BILLING_STATUS.PENDING,
@@ -252,7 +263,6 @@ export async function POST(req: Request) {
         userId: result.user.id,
         playerProfileId: result.playerProfile.id,
         needsSetPassword,
-        setPasswordToken: rawToken,
         expiresAt,
         emailDispatch: {
           sent: needsSetPassword,

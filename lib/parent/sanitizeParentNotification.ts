@@ -9,6 +9,7 @@ export type ParentSafeNotification = {
   title: string;
   summary: string;
   severity: ParentSafeNotificationSeverity;
+  actionPath?: string;
 };
 
 function toIsoString(value: unknown) {
@@ -31,6 +32,10 @@ export function sanitizeParentNotification(
     id: String(notification?.id || ""),
     createdAt: toIsoString(notification?.createdAt),
   };
+  const upgradeRequestId = notification?.data?.upgradeRequestId;
+  if (type === "PARENT_BILLING_ALERT" && typeof upgradeRequestId === "string" && /^[a-z0-9-]+$/i.test(upgradeRequestId)) {
+    return { ...base, category: "Billing", title: "Billing approval requested", summary: String(notification.message || "Review the requested plan change."), severity: "info", actionPath: `/dashboard/parent/plan-upgrade/${upgradeRequestId}` };
+  }
 
   switch (type) {
     case "PLAYER_PROFILE_VIEWED_BY_COACH":

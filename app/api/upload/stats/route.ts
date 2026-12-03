@@ -1,6 +1,7 @@
 // app/api/upload/stats/route.ts
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ function extFor(name: string, type: string): string {
 
 export async function POST(req: Request) {
   try {
+    if (!await getCurrentUser()) return NextResponse.json({ ok: false, error: "Sign in to attach stats files." }, { status: 401 });
     const formData = await req.formData();
 
     const file = formData.get("file");

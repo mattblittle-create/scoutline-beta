@@ -1,6 +1,8 @@
 // app/dashboard/player/profile/TabStats.tsx
 "use client";
 
+import { PlanFeature } from "@/app/components/billing/PlanUpgrade";
+
 import React, { useEffect, useState, useImperativeHandle } from "react";
 
 /** ---------- Types you can align with your profileTypes if you prefer ---------- */
@@ -1018,7 +1020,8 @@ return (
               </label>
 
               {/* Files & Quick Map */}
-              {canImportGameChanger && <div style={{ display: "grid", gap: 8 }}>
+              <PlanFeature allowed={canImportGameChanger} feature="GameChanger stats import" plan="ALL_AMERICAN">
+              <div style={{ display: "grid", gap: 8 }}>
                 <label style={labelStyle}>
                   <span style={labelText}>
                     Quick Map &amp; Apply (CSV/XLSX)
@@ -1056,7 +1059,8 @@ return (
                     <strong>{s.statsMappedFrom}</strong>.
                   </div>
                 )}
-              </div>}
+              </div>
+              </PlanFeature>
             </div>
 
             <hr style={hrStyle} />

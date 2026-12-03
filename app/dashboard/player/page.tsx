@@ -7,12 +7,14 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import SupportButton from "@/app/components/SupportButton";
 import { canUseAdvancedPlayerFeatures, canUseCoachChat, canUseProgramFitScore, normalizePlanTier } from "@/app/lib/visibility";
+import { LockedPlanFeature, PLAN_UPGRADED_EVENT } from "@/app/components/billing/PlanUpgrade";
+import type { UpgradePlan } from "@/lib/billing/playerPlanUpgradeQuote";
 
 type DashboardCardProps = {
   title: string;
   description: string;
   href?: string;
-  requiredPlan?: string;
+  upgrade?: { feature: string; plan: UpgradePlan };
   badge?: string;
 };
 
@@ -92,17 +94,16 @@ function DashboardCard({
   title,
   description,
   href,
-  requiredPlan,
+  upgrade,
   badge,
 }: DashboardCardProps) {
-  const upgradeDialog = React.useRef<HTMLDialogElement>(null);
   const content = (
     <div
       style={{
         border: "1px solid #e5e7eb",
         borderRadius: 16,
         padding: 18,
-        background: requiredPlan ? "#f8fafc" : "#ffffff",
+        background: upgrade ? "#f8fafc" : "#ffffff",
         boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
         minHeight: 170,
         display: "flex",
@@ -166,34 +167,16 @@ function DashboardCard({
           marginTop: 18,
           fontWeight: 800,
           fontSize: 14,
-          color: requiredPlan ? "#475569" : "#0ea5e9",
+          color: upgrade ? "#475569" : "#0ea5e9",
         }}
       >
-        {requiredPlan ? "Upgrade plan →" : "Open →"}
+        {upgrade ? "Upgrade plan →" : "Open →"}
       </div>
     </div>
   );
 
-  if (requiredPlan) {
-    const requirement = `${title} requires ${requiredPlan}.`;
-    return (
-      <div style={{ position: "relative" }}>
-        {content}
-        <small>{requirement}</small>
-        <button
-          type="button"
-          title={requirement}
-          aria-label={`Upgrade plan for ${title}`}
-          onClick={() => upgradeDialog.current?.showModal()}
-          style={{ position: "absolute", inset: 0, background: "transparent", border: 0, cursor: "pointer" }}
-        />
-        <dialog ref={upgradeDialog} aria-label={`Upgrade plan for ${title}`}>
-          <p>{requirement}</p>
-          <p><Link href="/dashboard/player/profile/billing">Open Plan Billing</Link></p>
-          <button type="button" onClick={() => upgradeDialog.current?.close()}>Close</button>
-        </dialog>
-      </div>
-    );
+  if (upgrade) {
+    return <LockedPlanFeature {...upgrade}>{content}</LockedPlanFeature>;
   }
 
   if (!href) {
@@ -224,6 +207,14 @@ export default function PlayerDashboardPage() {
   const [plan, setPlan] = React.useState(() => normalizePlanTier(null));
   const chatAllowed = canUseCoachChat(plan);
   const advancedAllowed = canUseAdvancedPlayerFeatures(plan);
+  React.useEffect(() => {
+    function onUpgrade(event: Event) {
+      const target = (event as CustomEvent<{ plan?: string }>).detail?.plan;
+      if (target) setPlan(normalizePlanTier(target));
+    }
+    window.addEventListener(PLAN_UPGRADED_EVENT, onUpgrade);
+    return () => window.removeEventListener(PLAN_UPGRADED_EVENT, onUpgrade);
+  }, []);
   const [selectedChatId, setSelectedChatId] = React.useState<string>("");
   const [chatConversations, setChatConversations] = React.useState<ApiChatConversation[]>([]);
   const [chatMessages, setChatMessages] = React.useState<ApiChatMessage[]>([]);
@@ -1109,6 +1100,7 @@ const unreadChatCount = chatConversations.reduce(
               </span>
             ) : null}
           </button>}
+          {!chatAllowed && <LockedPlanFeature feature="Coach Initiated ScoutLine Chat" plan="ALL_AMERICAN" />}
         </div>
       </section>
 
@@ -1271,7 +1263,7 @@ const unreadChatCount = chatConversations.reduce(
           title="Recruiting Tool"
           description="Use this tool to better understand your recruiting level, best opportunities, and where you match."
           href="/dashboard/player/recruiting-tool"
-          requiredPlan={advancedAllowed ? undefined : "All-American or Teams"}
+          upgrade={advancedAllowed ? undefined : { feature: "Recruiting Evaluation", plan: "ALL_AMERICAN" }}
         />
 
         <DashboardCard
@@ -1284,14 +1276,14 @@ const unreadChatCount = chatConversations.reduce(
           title="Suggested Programs"
           description="View ScoutLine-recommended college programs based on your profile, metrics, academics, and recruiting fit."
           href="/dashboard/player/suggested-programs"
-          requiredPlan={canUseProgramFitScore(plan) ? undefined : "Walk-On, All-American, or Teams"}
+          upgrade={canUseProgramFitScore(plan) ? undefined : { feature: "Program Fit Score", plan: "WALK_ON" }}
         />
 
         <DashboardCard
           title="Target Programs"
           description="View and manage the college programs you saved from search."
           href="/dashboard/player/target-programs"
-          requiredPlan={advancedAllowed ? undefined : "All-American or Teams"}
+          upgrade={advancedAllowed ? undefined : { feature: "Target Schools List", plan: "ALL_AMERICAN" }}
         />
 
         <DashboardCard

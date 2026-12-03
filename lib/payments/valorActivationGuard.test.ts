@@ -9,6 +9,17 @@ const base={id:"invoice-1",externalId:"invoice-1",playerProfileId:"profile-1",st
 beforeEach(()=>{vi.resetAllMocks();m.transaction.mockImplementation(async fn=>fn({playerInvoice:{findFirst:m.find,update:m.update,updateMany:m.updateMany,create:m.create},playerProfile:{update:m.profile},playerBillingProfile:{upsert:m.billing,updateMany:m.billing}}));m.find.mockResolvedValue(base);});
 function noActivation(){expect(m.create).not.toHaveBeenCalled();expect(m.profile).not.toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({hasActivePlayerBilling:true})}));expect(m.billing).not.toHaveBeenCalledWith(expect.objectContaining({create:expect.anything()}));}
 describe("Valor invoice activation invariants",()=>{
+ it("activates the invoice's requested tier only after a confirmed matching payment",async()=>{
+  const pending={...base,requestedPlanTier:"ALL_AMERICAN",playerProfile:{...base.playerProfile,playerPlanTier:"REDSHIRT"}};
+  m.find.mockResolvedValueOnce(pending).mockResolvedValueOnce(null);
+  await applySuccessfulPlayerPayment({provider:"VALOR",normalized:normalizeValorWebhook(raw)});
+  expect(m.profile).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({playerPlanTier:"ALL_AMERICAN",requestedPlayerPlanTier:null,hasActivePlayerBilling:true})}));
+ });
+ it("reverts initial paid access when that charge is reversed without a newer payment",async()=>{
+  m.find.mockResolvedValueOnce({...base,requestedPlanTier:"WALK_ON",status:"PAID",processorTransactionId:"txn-1"}).mockResolvedValueOnce(null);
+  await applyFailedPlayerPayment({provider:"VALOR",normalized:normalizeValorWebhook({...raw,data:{...raw.data,is_reversed:1}})});
+  expect(m.profile).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({playerPlanTier:"REDSHIRT",requestedPlayerPlanTier:"WALK_ON",hasActivePlayerBilling:false})}));
+ });
  it("rejects a reversal at the paid-state writer even if caller sets approved=true",async()=>{const normalized=normalizeValorWebhook({...raw,data:{...raw.data,is_reversed:1}});normalized.approved=true;await expect(applySuccessfulPlayerPayment({provider:"VALOR",normalized})).rejects.toThrow("unapproved");expect(m.transaction).not.toHaveBeenCalled();noActivation();});
  it("does not reactivate a reconciled/reversed transaction on stale approval",async()=>{m.find.mockResolvedValue({...base,status:"PAST_DUE",processorResponseCode:"REVERSED",processorTransactionId:"txn-1"});await applySuccessfulPlayerPayment({provider:"VALOR",normalized:normalizeValorWebhook(raw)});expect(m.update).not.toHaveBeenCalled();noActivation();});
  it("rejects a mismatched amount before paid state or renewal creation",async()=>{await expect(applySuccessfulPlayerPayment({provider:"VALOR",normalized:normalizeValorWebhook({...raw,data:{...raw.data,amount:200}})})).rejects.toThrow("amount");expect(m.update).not.toHaveBeenCalled();noActivation();});

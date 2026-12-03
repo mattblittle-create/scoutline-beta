@@ -1,6 +1,8 @@
 // app/api/player/photo/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { editablePlayerUsers } from "@/lib/playerProfileAccess";
 import { put } from "@vercel/blob";
 import sharp from "sharp";
 
@@ -119,6 +121,8 @@ async function pngProcess(input: Buffer) {
 
 export async function POST(req: Request) {
   try {
+    const actor = await getCurrentUser();
+    if (!actor) return NextResponse.json({ ok: false, error: "Sign in to edit photos." }, { status: 401 });
     const form = await req.formData();
     const email = String(form.get("email") || "").trim().toLowerCase();
     const file = form.get("file");
@@ -140,8 +144,8 @@ export async function POST(req: Request) {
     }
 
     // Look up user in Prisma
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email, ...editablePlayerUsers(actor) },
       select: { id: true },
     });
     if (!user) {
@@ -216,6 +220,8 @@ export async function POST(req: Request) {
 // DELETE /api/player/photo?email=...
 export async function DELETE(req: Request) {
   try {
+    const actor = await getCurrentUser();
+    if (!actor) return NextResponse.json({ ok: false, error: "Sign in to edit photos." }, { status: 401 });
     const { searchParams } = new URL(req.url);
     const email = String(searchParams.get("email") || "").trim().toLowerCase();
     if (!email) {
@@ -223,10 +229,11 @@ export async function DELETE(req: Request) {
     }
 
     // Clear in Prisma (ignore if user missing)
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email, ...editablePlayerUsers(actor) },
       select: { id: true },
     });
+    if (!user) return NextResponse.json({ ok: false, error: "Photo access denied." }, { status: 403 });
     if (user) {
       await prisma.user.update({
         where: { id: user.id },
