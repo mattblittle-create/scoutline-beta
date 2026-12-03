@@ -52,8 +52,6 @@ export default function PlayerPlanSummary({ profileId, currentPlan, cadence, cur
             {changed && <p>Plan comparison only. Selecting a plan keeps your current subscription in place.</p>}
           </div>
         </div>
-          </div>
-        )}
       </section>
       <div style={{ marginTop: 14 }}>
         <BillingDiscountCodeRedeem
