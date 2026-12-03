@@ -12,7 +12,7 @@ type DashboardCardProps = {
   title: string;
   description: string;
   href?: string;
-  disabled?: boolean;
+  requiredPlan?: string;
   badge?: string;
 };
 
@@ -92,23 +92,23 @@ function DashboardCard({
   title,
   description,
   href,
-  disabled = false,
+  requiredPlan,
   badge,
 }: DashboardCardProps) {
+  const upgradeDialog = React.useRef<HTMLDialogElement>(null);
   const content = (
     <div
       style={{
         border: "1px solid #e5e7eb",
         borderRadius: 16,
         padding: 18,
-        background: disabled ? "#f8fafc" : "#ffffff",
+        background: requiredPlan ? "#f8fafc" : "#ffffff",
         boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
         minHeight: 170,
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
         transition: "transform 120ms ease, box-shadow 120ms ease",
-        cursor: disabled ? "not-allowed" : "pointer",
       }}
     >
       <div>
@@ -166,15 +166,37 @@ function DashboardCard({
           marginTop: 18,
           fontWeight: 800,
           fontSize: 14,
-          color: disabled ? "#94a3b8" : "#0ea5e9",
+          color: requiredPlan ? "#475569" : "#0ea5e9",
         }}
       >
-        {disabled ? "Coming Soon" : "Open →"}
+        {requiredPlan ? "Upgrade plan →" : "Open →"}
       </div>
     </div>
   );
 
-  if (disabled || !href) {
+  if (requiredPlan) {
+    const requirement = `${title} requires ${requiredPlan}.`;
+    return (
+      <div style={{ position: "relative" }}>
+        {content}
+        <small>{requirement}</small>
+        <button
+          type="button"
+          title={requirement}
+          aria-label={`Upgrade plan for ${title}`}
+          onClick={() => upgradeDialog.current?.showModal()}
+          style={{ position: "absolute", inset: 0, background: "transparent", border: 0, cursor: "pointer" }}
+        />
+        <dialog ref={upgradeDialog} aria-label={`Upgrade plan for ${title}`}>
+          <p>{requirement}</p>
+          <p><Link href="/dashboard/player/profile/billing">Open Plan Billing</Link></p>
+          <button type="button" onClick={() => upgradeDialog.current?.close()}>Close</button>
+        </dialog>
+      </div>
+    );
+  }
+
+  if (!href) {
     return content;
   }
 
@@ -1249,7 +1271,7 @@ const unreadChatCount = chatConversations.reduce(
           title="Recruiting Tool"
           description="Use this tool to better understand your recruiting level, best opportunities, and where you match."
           href="/dashboard/player/recruiting-tool"
-          disabled={!advancedAllowed}
+          requiredPlan={advancedAllowed ? undefined : "All-American or Teams"}
         />
 
         <DashboardCard
@@ -1262,14 +1284,14 @@ const unreadChatCount = chatConversations.reduce(
           title="Suggested Programs"
           description="View ScoutLine-recommended college programs based on your profile, metrics, academics, and recruiting fit."
           href="/dashboard/player/suggested-programs"
-          disabled={!canUseProgramFitScore(plan)}
+          requiredPlan={canUseProgramFitScore(plan) ? undefined : "Walk-On, All-American, or Teams"}
         />
 
         <DashboardCard
           title="Target Programs"
           description="View and manage the college programs you saved from search."
           href="/dashboard/player/target-programs"
-          disabled={!advancedAllowed}
+          requiredPlan={advancedAllowed ? undefined : "All-American or Teams"}
         />
 
         <DashboardCard
