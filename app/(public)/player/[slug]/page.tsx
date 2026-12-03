@@ -697,8 +697,8 @@ React.useEffect(() => {
   const ctx = { viewer: "PUBLIC" as const, plan, status, corePrivacy };
 
   // Always show these sections on public profile
-  const showVideoSocial = true;
-  const showCoachesRefs = true;
+  const showVideoSocial = canViewSection(ctx, "VIDEO_SOCIAL");
+  const showCoachesRefs = canViewSection(ctx, "COACHES_REFERENCES");
 
   const showChat = canViewSection(ctx, "CHAT");
   const showContactEmail = canViewCoreField(ctx, "email");

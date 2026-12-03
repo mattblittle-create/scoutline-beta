@@ -116,6 +116,7 @@ export type Styles = {
 };
 
 export type TabStatsProps = {
+  canImportGameChanger: boolean;
   /** plan / visibility */
   statsPublic: boolean;
 
@@ -442,6 +443,7 @@ function Dec1Field({
 /** ---------- Component ---------- */
 const TabStats = React.forwardRef<StatsHandle, TabStatsProps>(function TabStats(
   {
+    canImportGameChanger,
     statsPublic,
     showCatcherMetrics,
     showPitcherMetrics,
@@ -1016,7 +1018,7 @@ return (
               </label>
 
               {/* Files & Quick Map */}
-              <div style={{ display: "grid", gap: 8 }}>
+              {canImportGameChanger && <div style={{ display: "grid", gap: 8 }}>
                 <label style={labelStyle}>
                   <span style={labelText}>
                     Quick Map &amp; Apply (CSV/XLSX)
@@ -1054,7 +1056,7 @@ return (
                     <strong>{s.statsMappedFrom}</strong>.
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
 
             <hr style={hrStyle} />

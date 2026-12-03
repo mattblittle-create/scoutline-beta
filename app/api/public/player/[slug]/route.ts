@@ -254,7 +254,7 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
 
       const row = await prisma.playerProfile.findUnique({
         where: { email: user.email.toLowerCase() },
-        select: { id: true, email: true, data: true },
+        select: { id: true, email: true, data: true, playerPlanTier: true, hasActiveTeamBilling: true },
       });
 
       const atomic = (row?.data || {}) as AtomicProfile;
@@ -513,8 +513,9 @@ return {
         ["academics.ecid", (academicsNS as any)?.ecid]
       );
 
-      const computedPlanTier: PlanTier =
-        ((atomic as any).planTier as PlanTier) ?? (player?.plan ? planToTier(player.plan) : "Teams");
+      const computedPlanTier: PlanTier = row
+        ? planToTier(row.hasActiveTeamBilling ? "TEAM" : row.playerPlanTier)
+        : planToTier(player?.plan);
 
       const computedStatus = player?.publicEnabled === false ? "Inactive" : "Active";
 
@@ -576,8 +577,8 @@ return {
             gradYear: (atomic as any).gradYear ?? null,
             gpa: (atomic as any).gpa ?? null,
             gpaScale: (atomic as any).gpaScale ?? null,
-            sat: (atomic as any).sat ?? null,
-            act: (atomic as any).act ?? null,
+            sat: computedPlanTier === "Redshirt" ? null : (atomic as any).sat ?? null,
+            act: computedPlanTier === "Redshirt" ? null : (atomic as any).act ?? null,
             highSchool: (atomic as any).hsName ?? null,
             highSchoolWebsite: (atomic as any).hsGeneralWebsiteUrl ?? null,
             city: (atomic as any).hsCity ?? null,

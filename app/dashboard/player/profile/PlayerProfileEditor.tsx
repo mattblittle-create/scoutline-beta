@@ -17,7 +17,8 @@ import { PlayerProfilePayload } from "@/app/lib/types/player";
 
 // Keep any other server-safe/client-safe imports you already use:
 import * as XLSX from "xlsx";
-import { mapFirstPlayer } from "@/app/lib/stats/gamechangerMapping";
+import { normalizePlanTier } from "@/app/lib/visibility";
+import { planTierLabelFromDb } from "@/lib/billing/plans";
 
 const POS_OPTIONS = ["P", "C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "Utility", "CIF", "MIF", "OF"] as const;
 const SECONDARY_OPTIONS = ["P", "C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "Utility", "CIF", "MIF", "OF", "none"] as const;
@@ -1491,9 +1492,8 @@ useEffect(() => {
         setTravelTeamSchedulePrivate(Boolean(src.travelTeamSchedulePrivate) ?? false);
 
         // Plan tier (for Stats/Metrics permissions)
-        if (typeof src.planTier === "string" && src.planTier) {
-          setPlanTier(src.planTier as any);
-        }
+        const tier = normalizePlanTier(src.planTier);
+        setPlanTier(planTierLabelFromDb(tier === "TEAMS" ? "TEAM" : tier));
 
         // Other teams prefill (array-first, from profile payload)
         if (Array.isArray(src.otherTeams) && src.otherTeams.length > 0) {
@@ -2506,6 +2506,7 @@ return (
         {/* ========= TAB 2: ACADEMICS ========= */}
         {activeTab === "Academics" && (
           <TabAcademics
+          canEditTestScores={statsPublic}
           readOnlyTeamAdmin={isTeamAdminMode}
           userSlug={uploadSlug}                 // ✅ NEW: gives uploads a stable per-user folder
           uploadEndpoint="/api/upload/academic"
@@ -2745,6 +2746,7 @@ return (
         {/* ========= TAB 5: STATS ========= */}
         {activeTab === "Stats" && (
         <TabStats
+          canImportGameChanger={planTier === "All-American" || planTier === "Teams"}
           statsPublic={statsPublic}
           showCatcherMetrics={showCatcherMetrics}
           showPitcherMetrics={showPitcherMetrics}
@@ -2769,7 +2771,7 @@ return (
   ref={videoSocialRef}
   readOnlyTeamAdmin={isTeamAdminMode}
   email={profileEmail}
-  planTier="All-American"
+  planTier={planTier || "Redshirt"}
   isMobile={isMobile}
   uploadError={videoUploadErr}
   onUploadError={setVideoUploadErr}
@@ -2781,7 +2783,7 @@ return (
 <TabCoachesReferences
   ref={coachesRef}
   email={profileEmail}
-  planTier="Walk-On"
+  planTier={planTier || "Redshirt"}
   knownTeams={teamOptions}
   isMobile={isMobile}
 />

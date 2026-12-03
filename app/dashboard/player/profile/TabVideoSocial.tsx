@@ -1426,14 +1426,12 @@ return {
             profiles.
           </div>
           <div style={{ marginTop: 6 }}>
-            <strong>Plan Features:</strong> Video uploads, social media connection, and coach emailing are available with
-            Walk-On (up to 3 videos), All-American (unlimited videos), and Teams (unlimited videos) plans. Direct
-            Messaging and Response Assistant are available with All-American and Teams plans. Not available with Redshirt
-            plan.
+            <strong>Plan Features:</strong> Walk-On includes up to three video uploads and social links.
+            All-American and Teams include unlimited video uploads and social links.
           </div>
           <div style={{ marginTop: 6 }}>
             <strong>Public Visibility:</strong> Videos and Social Media are visible to anyone viewing your ScoutLine
-            profile. Coach emailing and direct messaging is visible only to the people in communication.
+            profile.
           </div>
         </div>
 

@@ -557,7 +557,7 @@ export async function GET(req: Request) {
 
 const row = await prisma.playerProfile.findUnique({
   where: { email },
-  select: { id: true, data: true, schemaVersion: true, updatedAt: true },
+  select: { id: true, data: true, schemaVersion: true, updatedAt: true, playerPlanTier: true, hasActiveTeamBilling: true },
 });
 
     if (row?.data) {
@@ -580,6 +580,7 @@ const row = await prisma.playerProfile.findUnique({
       // --- Step 6: resolve site-relative doc URLs to absolute for client consumption
       const normalizedResolved = {
         ...norm,
+        planTier: row.hasActiveTeamBilling ? "TEAM" : row.playerPlanTier,
         slug: userForGet?.slug ?? null,
         photoUrl: userForGet?.photoUrl ?? null,
 
@@ -709,7 +710,7 @@ const existing = await prisma.playerProfile.findFirst({
   where: currentUserId
     ? { userId: currentUserId }
     : { email: { equals: oldEmail, mode: "insensitive" } },
-  select: { id: true, email: true, userId: true, data: true },
+  select: { id: true, email: true, userId: true, data: true, playerPlanTier: true, hasActiveTeamBilling: true },
 });
     const existingData = (existing?.data as any) || {};
 
@@ -790,8 +791,9 @@ const existing = await prisma.playerProfile.findFirst({
 
     const gpa = numOrNull(body.gpa);
     const gpaScale = safeTrim(body.gpaScale || "");
-    const sat = numOrNull(body.sat);
-    const act = numOrNull(body.act);
+    const canUsePaidProfileFeatures = Boolean(existing?.hasActiveTeamBilling || (existing && existing.playerPlanTier !== "REDSHIRT"));
+    const sat = numOrNull(canUsePaidProfileFeatures && hasOwn(body, "sat") ? body.sat : existingData.sat);
+    const act = numOrNull(canUsePaidProfileFeatures && hasOwn(body, "act") ? body.act : existingData.act);
 
     const academicBio = safeTrim(body.academicBio || "");
     const academicBioPrivate = !!body.academicBioPrivate;
@@ -1146,7 +1148,7 @@ const existing = await prisma.playerProfile.findFirst({
           ? (body.videoSocial as any)
           : body;
 
-        if (!hasOwn(src, "externalVideos")) {
+        if (!canUsePaidProfileFeatures || !hasOwn(src, "externalVideos")) {
           return existingExternalVideos;
         }
 
@@ -1185,11 +1187,17 @@ const existing = await prisma.playerProfile.findFirst({
           ? (body.videoSocial as any)
           : body;
 
-        if (!hasOwn(src, "localVideos")) {
+        if (!canUsePaidProfileFeatures || !hasOwn(src, "localVideos")) {
           return existingLocalVideos;
         }
 
         const list = Array.isArray(src.localVideos) ? src.localVideos : [];
+        if (existing?.playerPlanTier === "WALK_ON" && !existing.hasActiveTeamBilling && list.length > 3) {
+          const existingIds = new Set(existingLocalVideos.map((video: { id?: string }) => video.id));
+          if (list.some((video: { id?: string } | null) => !existingIds.has(video?.id))) {
+            return existingLocalVideos;
+          }
+        }
 
         return list
           .map((v: any) => {
@@ -1231,7 +1239,7 @@ const existing = await prisma.playerProfile.findFirst({
           ? (body.videoSocial as any)
           : body;
 
-        if (!hasOwn(src, "social")) {
+        if (!canUsePaidProfileFeatures || !hasOwn(src, "social")) {
           return existingSocial;
         }
 

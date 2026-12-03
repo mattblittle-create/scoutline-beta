@@ -4,6 +4,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { limits, normalizePlanTier } from "@/app/lib/visibility";
 import { start } from "workflow/api";
 import { processVideoWorkflow } from "@/workflows/process-video";
 
@@ -48,6 +49,18 @@ export async function POST(request: Request): Promise<Response> {
           parsed = {};
         }
 
+        const email = (parsed.email || "").trim().toLowerCase();
+        const profile = await prisma.playerProfile.findUnique({
+          where: { email },
+          select: { playerPlanTier: true, hasActiveTeamBilling: true, data: true },
+        });
+        const plan = normalizePlanTier(profile?.hasActiveTeamBilling ? "TEAM" : profile?.playerPlanTier);
+        const data = profile?.data as { localVideos?: unknown[]; videoSocial?: { localVideos?: unknown[] } } | null;
+        const videos = data?.localVideos ?? data?.videoSocial?.localVideos ?? [];
+        if (videos.length >= limits(plan).videoUploadsMax) {
+          throw new Error("Your plan has reached its video upload limit.");
+        }
+
         const userSlug = safeSlug(parsed.userSlug || "player");
         const originalName =
           String(parsed.originalName || pathname || "video")
@@ -60,7 +73,7 @@ return {
   maximumSizeInBytes: 500 * 1024 * 1024,
   addRandomSuffix: true,
           tokenPayload: JSON.stringify({
-            email: (parsed.email || "").trim().toLowerCase(),
+            email,
             userSlug,
             draftId: parsed.draftId || "",
             title: parsed.title || "",

@@ -32,6 +32,7 @@ export type AcademicsHandle = {
 /** ---------- Props ---------- */
 type Props = {
   readOnlyTeamAdmin?: boolean;
+  canEditTestScores: boolean;
 
   // values
   gradYear: string;
@@ -228,6 +229,7 @@ const TabAcademics = React.forwardRef<AcademicsHandle, Props>(function TabAcadem
     userSlug,
     uploadEndpoint,
         readOnlyTeamAdmin = false,
+        canEditTestScores,
       } = props;
 
   const academicsLocked = readOnlyTeamAdmin;
@@ -544,7 +546,7 @@ const academicAreaMatches = React.useMemo(
           </select>
         </label>
 
-        <label style={labelStyle}>
+        {canEditTestScores && <label style={labelStyle}>
           <span style={labelText}>SAT Score</span>
           <input
             inputMode="numeric"
@@ -554,9 +556,9 @@ const academicAreaMatches = React.useMemo(
             placeholder="1300"
             style={inputStyle}
           />
-        </label>
+        </label>}
 
-        <label style={labelStyle}>
+        {canEditTestScores && <label style={labelStyle}>
           <span style={labelText}>ACT Score</span>
           <input
             inputMode="numeric"
@@ -566,7 +568,7 @@ const academicAreaMatches = React.useMemo(
             placeholder="28"
             style={inputStyle}
           />
-        </label>
+        </label>}
       </div>
 
       {/* Uploads row: single Report Card / Transcripts slot */}

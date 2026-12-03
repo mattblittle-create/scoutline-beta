@@ -271,8 +271,8 @@ const sections: Section[] = [
         q: "Can I include data from third-party tools?",
         a: (
           <>
-            Yes. You can upload pitching and hitting results from trusted tracking systems like Rapsodo or Trackman.
-            
+            Yes. You can manually enter measurements from tools like Rapsodo and TrackMan. All-American and Teams
+            include import of single-player GameChanger stat exports in CSV or Excel format.
           </>
         ),
       },
@@ -352,17 +352,16 @@ const sections: Section[] = [
         q: "Can travel or high school teams use ScoutLine?",
         a: (
           <>
-            Yes. There is a Team Plan that lets organizations set up their team(s), give each registered player a profile,
-            and optionally white-label the dashboard as “Powered by ScoutLine.” 
+            Yes. The Teams plan lets organizations manage their rosters, give registered players their own profiles,
+            and display the team logo on their team profile.
           </>
         ),
       },
       {
-        q: "Will ScoutLine integrate with showcase or camp data?",
+        q: "How can I add showcase or camp results?",
         a: (
           <>
-            Yes. When players attend partner events, results and videos can be synced directly into profiles.
-            
+            Enter your results in your player profile. Walk-On, All-American, and Teams also support adding videos.
           </>
         ),
       },
