@@ -3,17 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getRealUser } from "@/lib/auth/getCurrentUser";
-import { getAdminContext } from "@/lib/admin/getAdminContext";
 
 import DevPlayerSelector from "./DevPlayerSelector";
 import PlayerBillingAdminTools from "./PlayerBillingAdminTools";
 import PlayerPlanSummary from "./PlayerPlanSummary";
-import { getBasePriceCents, normalizeCadence } from "@/lib/billing/plans";
 import PlayerBillingInvoices from "./PlayerBillingInvoices";
 import PlayerBillingPaymentMethod from "./PlayerBillingPaymentMethod";
 import { getTeamSponsoredBillingInfo } from "@/lib/billing/getTeamSponsoredBillingInfo";
+import { getAdminContext } from "@/lib/admin/getAdminContext";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
+import { redirect } from "next/navigation";
+import { getBasePriceCents, normalizeCadence } from "@/lib/billing/plans";
 
 import {
   PLAYER_BILLING_STATUS,
@@ -363,6 +363,7 @@ return (
                 currentPlan={planTier}
                 cadence={cadence}
                 currentTotal={totalCents}
+                cancelScheduled={showCancelScheduled}
                 activeDiscount={activeApp?.discountCode ? {
                   code: activeApp.discountCode.code,
                   type: String(activeApp.discountCode.type),
@@ -374,6 +375,7 @@ return (
               {profileIdStr && canSetPlan ? (
                 <div style={{ marginTop: 14 }}>
                   <PlayerBillingAdminTools
+                    canSetPlan={canSetPlan}
                     playerProfileId={profileIdStr}
                     currentPlan={String(planTier)}
                     currentCadence={cadence}

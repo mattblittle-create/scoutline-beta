@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { sanitizeParentNotification } from "@/lib/parent/sanitizeParentNotification";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const user = await getCurrentUser();
 
@@ -16,6 +16,11 @@ export async function GET() {
     const role = String(user.role || "").toUpperCase();
     if (role !== "PARENT" && role !== "ADMIN") {
       return NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
+    }
+
+    if (new URL(req.url).searchParams.get("countOnly") === "1") {
+      const unreadCount = await prisma.notification.count({ where: { userId: user.id, readAt: null } });
+      return NextResponse.json({ ok: true, unreadCount });
     }
 
     const notifications = await prisma.notification.findMany({

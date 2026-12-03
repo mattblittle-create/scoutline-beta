@@ -8,6 +8,8 @@ import { maybeAutoSuspendPlayerForDunning } from "@/lib/billing/playerAutoSuspen
 import { markPlayerRecurringPaymentSucceeded } from "@/lib/billing/playerRecurringSuccess";
 import { processPlayerRecurringAchPayment } from "@/lib/billing/processPlayerRecurringAchPayment";
 import { getPlayerRecurringPaymentDecision } from "@/lib/billing/playerRecurringPaymentDecision";
+import { applyDuePlayerPlanChanges } from "@/lib/billing/playerDeferredPlanChanges";
+import { claimPlayerRecurringPayment, releasePlayerRecurringPaymentClaim } from "@/lib/billing/playerRecurringPaymentClaim";
 
 import {
   PAYMENT_PROVIDER_CODE,
@@ -48,6 +50,7 @@ export async function GET(req: NextRequest) {
 
   const now = new Date();
   const todayEnd = endOfToday();
+  if (!dryRun) await applyDuePlayerPlanChanges(now);
 
   const invoices = await prisma.playerInvoice.findMany({
 where: {
@@ -55,7 +58,7 @@ where: {
     in: ["UPCOMING", "PAST_DUE"],
   },
   dueDate: {
-    lte: todayEnd,
+    lte: now,
   },
   OR: [
     { nextRetryAt: null },
@@ -63,11 +66,9 @@ where: {
   ],
       playerProfile: {
         hasActivePlayerBilling: true,
+        planUpgradeRequests: { none: { status: { in: ["PROCESSING", "SCHEDULED"] } } },
         playerBillingStatus: "Active",
-        OR: [
-          { playerCancelEffectiveAt: null },
-          { playerCancelEffectiveAt: { gt: now } },
-        ],
+        playerCancelEffectiveAt: null,
         playerBillingProfile: {
           provider: {
   in: [
@@ -148,6 +149,8 @@ if (!dryRun) {
     const isAch =
       provider ===
       PAYMENT_PROVIDER_CODE.CLEARENT_ACH;
+    const cardClaim = isAch ? null : await claimPlayerRecurringPayment(invoice.id, { amountCents: invoice.amountCents, cardFeeCents: invoice.cardFeeCents });
+    if (cardClaim && !cardClaim.claimed) continue;
 
     /*
      * ACH and card recurring payments have
@@ -304,6 +307,10 @@ if (decision.shouldDun) {
           invoiceId:
             invoice.id,
         });
+    }
+
+    if (cardClaim?.claimedAt && (result.skipped || result.status === "FAILED" || decision.shouldMarkPaid)) {
+      await releasePlayerRecurringPaymentClaim(invoice.id, cardClaim.claimedAt);
     }
 
     chargeResults.push({

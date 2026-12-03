@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const mocks = vi.hoisted(() => ({ user: vi.fn(), profile: vi.fn(), invoice: vi.fn(), debit: vi.fn(), checkout: vi.fn() }));
-vi.mock("@/lib/auth/getCurrentUser", () => ({ getCurrentUser: mocks.user }));
-vi.mock("@/lib/prisma", () => ({ prisma: { playerProfile: { findUnique: mocks.profile } } }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), profile: vi.fn(), invoice: vi.fn(), debit: vi.fn(), checkout: vi.fn(), transaction: vi.fn(), saveCheckout: vi.fn() }));
+vi.mock("@/lib/auth/getCurrentUser", () => ({ getCurrentUser: mocks.user, getRealUser: mocks.user }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction, playerProfile: { findUnique: mocks.profile }, playerInvoice: { findFirst: mocks.invoice, update: mocks.saveCheckout } } }));
 vi.mock("@prisma/client", async importOriginal => {
   const actual = await importOriginal<typeof import("@prisma/client")>();
   return { ...actual, PrismaClient: class { playerProfile = { findUnique: mocks.profile }; playerInvoice = { findFirst: mocks.invoice }; } };
@@ -21,7 +21,7 @@ function request(extra = {}) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.profile.mockResolvedValue({ id: "test-profile", user: { id: "owner", email: "braden.little2@gmail.com" } });
+  mocks.profile.mockResolvedValue({ id: "test-profile", userId: "owner", requestedPlayerPlanTier: "WALK_ON", user: { id: "owner", email: "braden.little2@gmail.com" } });
 });
 describe("production test discount account enforcement", () => {
   it.each([null, { id: "other", email: "other@example.com" }])("ignores spoofed quote email for %j", async user => {
@@ -43,10 +43,29 @@ describe("production test discount account enforcement", () => {
 
 describe("card checkout manual retry guard",()=>{
  it.each(["OPEN","PAID","UPCOMING"])("cannot retry a %s invoice",async status=>{
+  mocks.user.mockResolvedValue({ id: "owner", email: "braden.little2@gmail.com" });
   mocks.invoice.mockResolvedValue({status,amountPaidCents:status==="PAID"?103:0});
   expect((await card(request({retryReference:"previous"}))).status).toBe(409);
   expect(mocks.checkout).not.toHaveBeenCalled();
  });
+});
+
+it("records the selected paid tier without granting access when checkout opens", async () => {
+  mocks.user.mockResolvedValue({ id: "owner", email: "owner@example.com" });
+  const createInvoice = vi.fn().mockResolvedValue({ id: "invoice" });
+  const updateProfile = vi.fn();
+  mocks.transaction.mockImplementation((run) => run({
+    $queryRaw: vi.fn(),
+    playerProfile: { findUnique: vi.fn().mockResolvedValue({ userId: "owner" }), update: updateProfile },
+    playerInvoice: { findFirst: vi.fn().mockResolvedValue(null), create: createInvoice },
+  }));
+  mocks.checkout.mockResolvedValue({ ok: true, checkoutUrl: "https://checkout.example.test" });
+  expect((await card(request({ discountCode: "", plan: "ALL_AMERICAN" }))).status).toBe(200);
+  expect(createInvoice).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ requestedPlanTier: "ALL_AMERICAN", status: "OPEN" }) }));
+  const data = updateProfile.mock.calls[0][0].data;
+  expect(data).toMatchObject({ requestedPlayerPlanTier: "ALL_AMERICAN", playerBillingStatus: "Pending" });
+  expect(data).not.toHaveProperty("playerPlanTier");
+  expect(data).not.toHaveProperty("hasActivePlayerBilling");
 });
 
 it("retires ACH submissions without calling a payment provider",async()=>{expect((await ach()).status).toBe(410);expect(mocks.debit).not.toHaveBeenCalled();});

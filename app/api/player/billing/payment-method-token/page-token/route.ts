@@ -1,6 +1,7 @@
 // app/api/player/billing/payment-method-token/page-token/route.ts
 
 import { NextResponse } from "next/server";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ function getValorBaseUrl() {
 
 export async function POST() {
   try {
+    if (!await getRealUser()) return NextResponse.json({ ok: false, error: "Sign in to manage payment methods." }, { status: 401 });
     const appid = process.env.VALOR_APP_ID || "";
     const appkey = process.env.VALOR_APP_KEY || "";
     const epi = process.env.VALOR_EPI || "";

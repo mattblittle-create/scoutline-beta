@@ -20,7 +20,8 @@ export type PlayerRecurringPaymentClaimResult = {
 };
 
 export async function claimPlayerRecurringPayment(
-  invoiceId: string
+  invoiceId: string,
+  cardQuote?: { amountCents: number; cardFeeCents: number },
 ): Promise<PlayerRecurringPaymentClaimResult> {
   const claimedAt = new Date();
 
@@ -36,10 +37,19 @@ export async function claimPlayerRecurringPayment(
    * invoice concurrently, only one can update
    * paymentProcessingAt successfully.
    */
-  const result =
-    await prisma.playerInvoice.updateMany({
+  const result = await prisma.$transaction(async (tx) => {
+    const invoice = await tx.playerInvoice.findUnique({ where: { id: invoiceId }, select: { playerProfileId: true } });
+    if (!invoice) return { count: 0 };
+    await tx.$queryRaw`SELECT id FROM "PlayerProfile" WHERE id = ${invoice.playerProfileId} FOR UPDATE`;
+    return tx.playerInvoice.updateMany({
       where: {
         id: invoiceId,
+        ...(cardQuote ?? {}),
+        dueDate: { lte: claimedAt },
+        playerProfile: {
+          playerCancelEffectiveAt: null,
+          planUpgradeRequests: { none: { status: { in: ["PROCESSING", "SCHEDULED"] } } },
+        },
 
         status: {
           in: [
@@ -52,11 +62,11 @@ export async function claimPlayerRecurringPayment(
           {
             paymentProcessingAt: null,
           },
-          {
+          ...(!cardQuote ? [{
             paymentProcessingAt: {
               lt: staleBefore,
             },
-          },
+          }] : []),
         ],
       },
 
@@ -65,6 +75,7 @@ export async function claimPlayerRecurringPayment(
           claimedAt,
       },
     });
+  });
 
   if (result.count !== 1) {
     return {

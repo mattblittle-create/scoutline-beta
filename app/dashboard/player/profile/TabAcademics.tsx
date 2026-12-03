@@ -1,5 +1,7 @@
 // app/dashboard/player/profile/TabAcademics.tsx
 "use client";
+
+import { PlanFeature } from "@/app/components/billing/PlanUpgrade";
 import React from "react";
 
 /** ---------- Atomic Save Types ---------- */
@@ -517,7 +519,8 @@ const academicAreaMatches = React.useMemo(
       </div>
 
       {/* GPA / Out of… / SAT / ACT */}
-      {canEditTestScores && <div
+      <PlanFeature allowed={canEditTestScores} feature="GPA and SAT/ACT scores" plan="WALK_ON">
+      <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))",
@@ -574,7 +577,8 @@ const academicAreaMatches = React.useMemo(
             style={inputStyle}
           />
         </label>
-      </div>}
+      </div>
+      </PlanFeature>
 
       {/* Uploads row: single Report Card / Transcripts slot */}
       <div
@@ -587,7 +591,8 @@ const academicAreaMatches = React.useMemo(
         }}
       >
         {/* Single-slot: Report Card / Transcripts */}
-        {canUploadTranscripts && <label style={labelStyle}>
+        <PlanFeature allowed={canUploadTranscripts} feature="Transcript uploads" plan="ALL_AMERICAN">
+        <label style={labelStyle}>
           <span style={labelText}>Upload Transcripts</span>
 
           {/* Row: input + current file on the same line */}
@@ -713,7 +718,8 @@ const academicAreaMatches = React.useMemo(
           >
             PDF, Word, or Excel • Only one file allowed here.
           </span>
-        </label>}
+        </label>
+        </PlanFeature>
 
         <label style={labelStyle}>
           <span style={labelText}>High School Website</span>

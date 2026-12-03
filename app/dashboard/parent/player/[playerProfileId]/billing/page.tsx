@@ -281,6 +281,7 @@ const paymentDraftDate =
         <>
           <ParentBillingActions
             playerProfileId={profile.id}
+            currentPlan={profile.playerPlanTier}
             cancelRequested={Boolean(profile.playerCancelRequestedAt)}
             cancelEffectiveAt={
               profile.playerCancelEffectiveAt

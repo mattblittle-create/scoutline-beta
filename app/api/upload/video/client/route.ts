@@ -4,7 +4,10 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-import { limits, normalizePlanTier } from "@/app/lib/visibility";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { playerProfileEditors } from "@/lib/playerProfileAccess";
+import { completePlayerVideoSlot, lockPlayerVideoProfile, reservePlayerVideoSlot, savedPlayerVideos } from "@/lib/playerVideoUploads";
+import type { Prisma } from "@prisma/client";
 import { start } from "workflow/api";
 import { processVideoWorkflow } from "@/workflows/process-video";
 
@@ -50,18 +53,16 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         const email = (parsed.email || "").trim().toLowerCase();
-        const profile = await prisma.playerProfile.findUnique({
-          where: { email },
-          select: { playerPlanTier: true, hasActiveTeamBilling: true, data: true },
+        const user = await getCurrentUser();
+        if (!user || !email || !parsed.draftId?.trim()) throw new Error("Sign in to upload videos to an editable player profile.");
+        const profile = await prisma.playerProfile.findFirst({
+          where: { email, ...playerProfileEditors(user) },
+          select: { id: true, user: { select: { slug: true } } },
         });
-        const plan = normalizePlanTier(profile?.hasActiveTeamBilling ? "TEAM" : profile?.playerPlanTier);
-        const data = profile?.data as { localVideos?: unknown[]; videoSocial?: { localVideos?: unknown[] } } | null;
-        const videos = data?.localVideos ?? data?.videoSocial?.localVideos ?? [];
-        if (videos.length >= limits(plan).videoUploadsMax) {
-          throw new Error("Your plan has reached its video upload limit.");
-        }
+        if (!profile) throw new Error("You cannot upload videos to this player profile.");
+        const reservation = await reservePlayerVideoSlot(profile.id, user.id, parsed.draftId.trim());
 
-        const userSlug = safeSlug(parsed.userSlug || "player");
+        const userSlug = safeSlug(profile.user?.slug || profile.id);
         const originalName =
           String(parsed.originalName || pathname || "video")
             .replace(/[^a-zA-Z0-9._-]+/g, "-")
@@ -72,10 +73,12 @@ return {
   allowedContentTypes: ALLOWED_VIDEO_TYPES,
   maximumSizeInBytes: 500 * 1024 * 1024,
   addRandomSuffix: true,
+  validUntil: reservation.expiresAt.getTime(),
           tokenPayload: JSON.stringify({
-            email,
+            profileId: profile.id,
+            slotId: reservation.id,
             userSlug,
-            draftId: parsed.draftId || "",
+            draftId: reservation.draftId,
             title: parsed.title || "",
             fileType: parsed.fileType || "",
             fileSize: Number.isFinite(Number(parsed.fileSize)) ? Number(parsed.fileSize) : 0,
@@ -93,18 +96,9 @@ return {
               ? JSON.parse(tokenPayload)
               : {};
 
-          const email = String(parsed?.email || "").trim().toLowerCase();
-          if (!email) return;
-
-          const row = await prisma.playerProfile.findUnique({
-            where: { email },
-            select: { data: true },
-          });
-
-          const existingData = (row?.data as any) || {};
-          const existingLocalVideos = Array.isArray(existingData.localVideos)
-            ? existingData.localVideos
-            : [];
+          const profileId = String(parsed?.profileId || "");
+          const slotId = String(parsed?.slotId || "");
+          if (!profileId || !slotId) return;
 
           const newVideo = {
             id:
@@ -141,38 +135,8 @@ return {
                 : null,
           };
 
-          const deduped = [
-            newVideo,
-            ...existingLocalVideos.filter((v: any) => {
-              const sameId =
-                String(v?.id || "").trim() === newVideo.id;
-              const sameUrl =
-                String(v?.publicUrl || "").trim() === newVideo.publicUrl;
-              return !sameId && !sameUrl;
-            }),
-          ];
-
-          const nextData = {
-            ...existingData,
-            localVideos: deduped,
-            primary:
-              existingData?.primary && existingData.primary.kind === "local"
-                ? existingData.primary
-                : existingData?.primary ?? null,
-          };
-
-          await prisma.playerProfile.upsert({
-            where: { email },
-            create: {
-              email,
-              schemaVersion: 1,
-              data: nextData,
-            },
-            update: {
-              schemaVersion: 1,
-              data: nextData,
-            },
-          });
+          const email = await completePlayerVideoSlot(profileId, slotId, newVideo);
+          if (!email) return;
 
           const user = await prisma.user.findFirst({
             where: { email: { equals: email, mode: "insensitive" } },
@@ -209,7 +173,10 @@ return {
     workflowError
   );
 
-  const failedLocalVideos = deduped.map((video: any) => {
+  await prisma.$transaction(async (tx) => {
+    const profile = await lockPlayerVideoProfile(tx, profileId);
+    if (!profile) return;
+    const failedLocalVideos = savedPlayerVideos(profile.data).map((video) => {
     if (String(video?.id || "").trim() !== newVideo.id) {
       return video;
     }
@@ -223,18 +190,15 @@ return {
     };
   });
 
-  await prisma.playerProfile.update({
-    where: { email },
-    data: {
-      data: {
-        ...nextData,
-        localVideos: failedLocalVideos,
-      },
-    },
+    await tx.playerProfile.update({ where: { id: profileId }, data: { data: {
+      ...(profile.data as object), localVideos: failedLocalVideos,
+    } as Prisma.InputJsonValue } });
   });
 }
+
         } catch (err) {
           console.error("[video upload] onUploadCompleted DB update failed:", err);
+          throw err;
         }
       },
     });
@@ -247,4 +211,20 @@ return {
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ ok: false }, { status: 401 });
+  const body = await request.json().catch(() => null);
+  const draftId = typeof body?.draftId === "string" ? body.draftId.trim() : "";
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!draftId || !email) return NextResponse.json({ ok: false }, { status: 400 });
+  const profile = await prisma.playerProfile.findFirst({ where: { email, ...playerProfileEditors(user) }, select: { id: true } });
+  if (!profile) return NextResponse.json({ ok: false }, { status: 403 });
+  await prisma.$transaction(async (tx) => {
+    await lockPlayerVideoProfile(tx, profile.id);
+    await tx.playerVideoUploadSlot.deleteMany({ where: { playerProfileId: profile.id, actorUserId: user.id, draftId } });
+  });
+  return NextResponse.json({ ok: true });
 }

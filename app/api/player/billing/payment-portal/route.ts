@@ -4,6 +4,7 @@ import { nextMonthlyBillingDate } from "@/lib/billing/monthlyBillingDate";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createBillingAuditLog } from "@/lib/billing/billingAudit";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
 
 import {
   CARD_PROCESSING_RATE,
@@ -126,6 +127,17 @@ async function createPlayerPaymentPortal(args: {
   returnTo?: ReturnTo;
 }) {
   const playerProfileId = args.playerProfileId;
+  const user = await getRealUser();
+  if (!user) return NextResponse.json({ ok: false, error: "Sign in to continue to billing." }, { status: 401 });
+  const authorizedProfile = await prisma.playerProfile.findFirst({
+    where: { id: playerProfileId, OR: [
+      { userId: user.id },
+      { userId: null, email: user.email },
+      { parentLinks: { some: { parentProfile: { userId: user.id } } } },
+    ] },
+    select: { id: true },
+  });
+  if (!authorizedProfile) return NextResponse.json({ ok: false, error: "Billing access denied." }, { status: 403 });
   const returnTo = args.returnTo || "player-dashboard";
 
   const billing = await calculatePlayerTotalDue(playerProfileId);

@@ -96,7 +96,7 @@ export default function BillingDiscountCodeRedeem(props: {
               setCode(e.target.value.toUpperCase());
               props.onPreview?.(null);
             }}
-            placeholder="Enter code (e.g., BATT26)"
+            placeholder="Enter code (e.g., CODE1234)"
             style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #d1d5db", width: 260 }}
             disabled={busy}
           />
@@ -144,4 +144,3 @@ export default function BillingDiscountCodeRedeem(props: {
     </div>
   );
 }
-

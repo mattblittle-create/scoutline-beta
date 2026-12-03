@@ -1,6 +1,8 @@
 // app/api/onboarding/player/parent-invite/route.ts
 import { NextResponse } from "next/server";
 import { sendPlayerParentInvite } from "@/lib/email/sendPlayerParentInvite";
+import { prisma } from "@/lib/prisma";
+import { createVerificationToken } from "@/lib/auth/tokens";
 
 function isEmail(v: any) {
   return typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -20,12 +22,6 @@ function normalizeBilling(v: any) {
   return "monthly";
 }
 
-function normalizeInternalishUrl(v: any) {
-  const s = String(v ?? "").trim();
-  if (!s) return "";
-  return s;
-}
-
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -36,7 +32,6 @@ export async function POST(req: Request) {
     const parentEmail = normalizeEmail(body?.parentEmail);
     const playerFirstName = normalize(body?.playerFirstName ?? body?.firstName);
     const playerLastName = normalize(body?.playerLastName ?? body?.lastName);
-    const incomingSetupUrl = normalizeInternalishUrl(body?.setupUrl);
     const teamName = normalize(body?.teamName);
 
     if (!isEmail(playerEmail)) {
@@ -65,16 +60,19 @@ export async function POST(req: Request) {
       process.env.NEXT_PUBLIC_APP_URL ||
       "http://localhost:3000";
 
-    const fallbackSetupUrl =
+    const profile = await prisma.playerProfile.findUnique({ where: { email: playerEmail }, select: { data: true } });
+    const savedParentEmail = normalizeEmail((profile?.data as { parentEmail?: unknown } | null)?.parentEmail);
+    if (savedParentEmail !== parentEmail) return NextResponse.json({ ok: false, error: "No matching parent invitation." }, { status: 404 });
+
+    const { rawToken } = await createVerificationToken({ email: parentEmail, purpose: "PARENT_SETUP", parentPlayerEmail: playerEmail });
+    const setupUrl =
       `${baseUrl}/onboarding/parent/password` +
-      `?email=${encodeURIComponent(parentEmail)}` +
+      `?token=${encodeURIComponent(rawToken)}` +
       `&playerEmail=${encodeURIComponent(playerEmail)}` +
       `&playerFirstName=${encodeURIComponent(playerFirstName)}` +
       `&playerLastName=${encodeURIComponent(playerLastName)}` +
       `&plan=${encodeURIComponent(plan || "")}` +
       `&billing=${encodeURIComponent(billing)}`;
-
-    const setupUrl = incomingSetupUrl || fallbackSetupUrl;
 
     const result = await sendPlayerParentInvite({
       to: parentEmail,
@@ -84,7 +82,6 @@ export async function POST(req: Request) {
       plan,
       billing,
       teamName,
-      setupUrl,
     });
 
     return NextResponse.json({

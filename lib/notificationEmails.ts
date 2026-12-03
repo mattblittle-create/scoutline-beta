@@ -17,7 +17,8 @@ export async function deliverNotificationEmail(id: string) {
   const row = await prisma.notificationEmailDelivery.findUnique({ where: { id }, include: { notification: { include: { user: { include: { notificationPreference: true } } } } } });
   if (!row || ["SENT", "SKIPPED"].includes(row.status) || row.attempts >= 10) return;
   const n = row.notification, user = n.user, data = (n.data || {}) as Record<string, any>;
-  let allowed = emailAllowed(user.notificationPreference, n.type);
+  const upgradeApproval = n.type === "PARENT_BILLING_ALERT" && typeof data.upgradeRequestId === "string";
+  let allowed = upgradeApproval || emailAllowed(user.notificationPreference, n.type);
   // Stop queued parent emails after a family link is removed.
   if (data.parentPlayerProfileId) allowed = allowed && !!await prisma.parentPlayerLink.findFirst({ where: { playerProfileId: data.parentPlayerProfileId, parentProfile: { userId: user.id } }, select: { id: true } });
   // Stop queued coach emails after a coach moves to another program.
@@ -31,7 +32,7 @@ export async function deliverNotificationEmail(id: string) {
   try {
     if (!process.env.RESEND_API_KEY) throw new Error("Email service not configured");
     const content = notificationEmailContent(n.message, typeof data.actionPath === "string" ? data.actionPath : "/account", n.type === "COACH_PROGRAM_SAVED");
-    const result = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: process.env.EMAIL_FROM || "ScoutLine <onboarding@myscoutline.com>", to: user.email, subject: n.type === "COACH_PROGRAM_SAVED" ? "ScoutLine: A matching player saved your program" : "ScoutLine recruiting update", html: content.html, text: n.message + "\n\nLog in: " + content.login + "\nManage email preferences in your account." }, { idempotencyKey: "scoutline-notification-" + row.id });
+    const result = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: process.env.EMAIL_FROM || "ScoutLine <onboarding@myscoutline.com>", to: user.email, subject: upgradeApproval ? "ScoutLine billing approval requested" : n.type === "COACH_PROGRAM_SAVED" ? "ScoutLine: A matching player saved your program" : "ScoutLine recruiting update", html: content.html, text: n.message + "\n\nLog in: " + content.login + "\nManage email preferences in your account." }, { idempotencyKey: "scoutline-notification-" + row.id });
     if (result.error) throw new Error("Email provider rejected delivery");
     await prisma.notificationEmailDelivery.update({ where: { id }, data: { status: "SENT", sentAt: new Date(), lastError: null } });
   } catch (error) {

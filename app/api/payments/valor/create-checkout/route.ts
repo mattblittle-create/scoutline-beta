@@ -2,7 +2,8 @@ import { nextMonthlyBillingDate } from "@/lib/billing/monthlyBillingDate";
 // app/api/payments/valor/create-checkout/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient, InvoiceStatus, Plan } from "@prisma/client";
+import { InvoiceStatus, Plan } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { createPaymentCheckout } from "@/lib/payments/createCheckout";
 
 import {
@@ -16,8 +17,6 @@ import {
   PLAYER_BILLING_CADENCE,
   PLAYER_BILLING_STATUS,
 } from "@/lib/billing/constants";
-
-const prisma = new PrismaClient();
 
 function getBaseUrl() {
   return (
@@ -65,9 +64,10 @@ function normalizeCadence(
 
 
 import { calculateActivationSummary } from "@/lib/billing/calculateActivationSummary";
-import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
 
 export async function POST(req: NextRequest) {
+  let checkoutInvoiceId: string | null = null;
   try {
     const {
       plan,
@@ -93,6 +93,8 @@ const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
     }
 
     const baseUrl = getBaseUrl();
+    const user = await getRealUser();
+    if (!user) return NextResponse.json({ error: "Sign in to continue to checkout." }, { status: 401 });
 
     const profile = await prisma.playerProfile.findUnique({
       where: { id: playerProfileId },
@@ -106,6 +108,11 @@ const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
       );
     }
 
+    if (profile.userId !== user.id) return NextResponse.json({ error: "Player checkout is restricted to the account owner." }, { status: 403 });
+    if (profile.hasActivePlayerBilling || profile.hasActiveTeamBilling || (profile.requestedPlayerPlanTier ?? profile.playerPlanTier) === "REDSHIRT") {
+      return NextResponse.json({ error: "Sign in and use the plan change flow for this player account." }, { status: 409 });
+    }
+
     if (retryReference) {
       const previous = await prisma.playerInvoice.findFirst({
         where: { externalId: String(retryReference), playerProfileId: profile.id },
@@ -116,42 +123,18 @@ const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
     }
 
     const isTestDiscount = String(discountCode ?? "").trim().toUpperCase() === "SCOUTLINE1TEST";
-    const testUser = isTestDiscount ? await getCurrentUser() : null;
+    const testUser = isTestDiscount ? user : null;
     if (isTestDiscount && (
       !testUser || testUser.id !== profile.user?.id ||
       testUser.email.trim().toLowerCase() !== "braden.little2@gmail.com"
     )) {
       return NextResponse.json({ error: "Test discount is unavailable for this account." }, { status: 403 });
     }
-    const testSummary = isTestDiscount ? calculateActivationSummary({
+    const summary = calculateActivationSummary({
       plan: normalizedPlan, cadence, discountCode,
       paymentMethod: normalizedPaymentMethod,
       accountEmail: testUser?.email,
-    }) : null;
-
-    const summaryRes = testSummary ? Response.json(testSummary) : await fetch(
-      `${baseUrl}/api/player/billing/activation-summary`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          plan,
-          cadence,
-          discountCode,
-          paymentMethod: normalizedPaymentMethod,
-        }),
-        cache: "no-store",
-      }
-    );
-
-    const summary = await summaryRes.json();
-
-    if (!summaryRes.ok || !summary?.finalPrice) {
-      return NextResponse.json(
-        { error: "Failed to calculate pricing." },
-        { status: 400 }
-      );
-    }
+    });
 
 if (summary.finalPrice <= 0) {
   return NextResponse.json(
@@ -160,10 +143,36 @@ if (summary.finalPrice <= 0) {
   );
 }
 
-const reference = `sc_${Date.now()}`;
+const reference = `sc_${crypto.randomUUID().replace(/-/g, "").slice(0, 22)}`;
 
 const now = new Date();
 const periodEnd = nextMonthlyBillingDate(now);
+
+const checkout = await prisma.$transaction(async (tx) => {
+  await tx.$queryRaw`SELECT id FROM "PlayerProfile" WHERE id = ${profile.id} FOR UPDATE`;
+  const current = await tx.playerProfile.findUnique({ where: { id: profile.id }, select: { userId: true, hasActivePlayerBilling: true, hasActiveTeamBilling: true } });
+  if (current?.userId !== user.id || current.hasActivePlayerBilling || current.hasActiveTeamBilling) return null;
+  const pending = await tx.playerInvoice.findFirst({ where: { playerProfileId: profile.id, status: "OPEN" } });
+  if (pending) return { invoice: pending, reused: true };
+  const created = await tx.playerInvoice.create({ data: {
+    playerProfileId: profile.id, requestedPlanTier: normalizedPlan, status: InvoiceStatus.OPEN, cadence,
+    periodStart: now, periodEnd, invoiceDate: now, dueDate: now,
+    amountCents: summary.discountedPrice, cardFeeCents: summary.surchargeAmount, amountPaidCents: 0, externalId: reference,
+  } });
+  await tx.playerProfile.update({ where: { id: profile.id }, data: {
+    playerBillingStatus: PLAYER_BILLING_STATUS.PENDING, requestedPlayerPlanTier: normalizedPlan,
+  } });
+  return { invoice: created, reused: false };
+});
+if (!checkout) return NextResponse.json({ error: "This player already has an active plan." }, { status: 409 });
+const { invoice } = checkout;
+if (checkout.reused) {
+  if (invoice.hostedUrl && invoice.externalId && invoice.requestedPlanTier === normalizedPlan && invoice.amountCents === summary.discountedPrice && invoice.cardFeeCents === summary.surchargeAmount) {
+    return NextResponse.json({ ok: true, checkoutUrl: invoice.hostedUrl, reference: invoice.externalId });
+  }
+  return NextResponse.json({ error: "A checkout is already open. Finish it before starting a different checkout." }, { status: 409 });
+}
+checkoutInvoiceId = invoice.id;
 
     const successUrl =
       `${baseUrl}/api/payments/valor/return?success=1` +
@@ -204,6 +213,7 @@ surchargeCents: summary.surchargeAmount,
 });
 
 if (!checkoutResult.ok || !checkoutResult.checkoutUrl) {
+  await prisma.playerInvoice.updateMany({ where: { id: invoice.id, status: "OPEN" }, data: { status: "VOID" } });
   return NextResponse.json(
     {
       error:
@@ -225,33 +235,6 @@ if (!checkoutResult.ok || !checkoutResult.checkoutUrl) {
 
 const checkoutUrl = checkoutResult.checkoutUrl;
 
-const invoice = await prisma.playerInvoice.create({
-  data: {
-    playerProfileId: profile.id,
-    status: InvoiceStatus.OPEN,
-    cadence,
-    periodStart: now,
-    periodEnd,
-    invoiceDate: now,
-    dueDate: now,
-    amountCents: summary.discountedPrice,
-    cardFeeCents: summary.surchargeAmount,
-    amountPaidCents: 0,
-    externalId: reference,
-  },
-});
-
-    await prisma.playerProfile.update({
-      where: { id: profile.id },
-      data: {
-        hasActivePlayerBilling: false,
-        playerBillingStatus:
-          PLAYER_BILLING_STATUS.PENDING,
-        playerBillingCadence: cadence,
-        playerPlanTier: normalizedPlan,
-      },
-    });
-
 await prisma.playerInvoice.update({
   where: { id: invoice.id },
   data: {
@@ -271,6 +254,9 @@ return NextResponse.json({
   amount: centsToDecimalString(summary.finalPrice),
 });
   } catch (err) {
+    if (checkoutInvoiceId) {
+      await prisma.playerInvoice.updateMany({ where: { id: checkoutInvoiceId, status: "OPEN", hostedUrl: null }, data: { status: "VOID" } }).catch(() => {});
+    }
     console.error("VALOR_CHECKOUT_ERROR", err);
 
     return NextResponse.json(

@@ -1,6 +1,8 @@
 // app/dashboard/player/profile/TabVideoSocial.tsx
 "use client";
 
+import { LockedPlanFeature } from "@/app/components/billing/PlanUpgrade";
+
 import React, { useEffect, useMemo, useRef, useState, useImperativeHandle } from "react";
 import { upload } from "@vercel/blob/client";
 import VideoUploadGuidanceDialog from "@/app/components/VideoUploadGuidanceDialog";
@@ -1078,6 +1080,11 @@ try {
 
 flashMsg(`Uploaded: ${draft.fileName}. Optimizing for playback…`);
     } catch (e: any) {
+      void fetch("/api/upload/video/client", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: props.email, draftId: draft.id }),
+      }).catch(() => {});
       setState((s) => ({
         ...s,
         localVideos: s.localVideos.map((lv) =>
@@ -1446,6 +1453,7 @@ return {
               The Redshirt plan doesn’t include uploads, external video links, or social profile connections. Upgrade to
               Walk-On, All-American, or Teams to enable these features.
             </p>
+            <LockedPlanFeature feature="Video and social links" plan="WALK_ON" />
 
             {(msg || err) && (
               <div style={{ marginTop: 12, minHeight: 24 }}>
@@ -1533,6 +1541,7 @@ return {
                 >
 Upload Videos
 </button>
+{planTier === "Walk-On" && atLocalLimit && <LockedPlanFeature feature="More video uploads" plan="ALL_AMERICAN" />}
 
 {props.uploadError ? (
   <div

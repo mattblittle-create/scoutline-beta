@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { editablePlayerUsers } from "@/lib/playerProfileAccess";
 
 export const runtime = "nodejs";        // Prisma needs Node runtime (not Edge)
 export const dynamic = "force-dynamic"; // avoid caching
@@ -39,6 +41,8 @@ function extFor(type: string): string {
 
 export async function POST(req: Request) {
   try {
+    const actor = await getCurrentUser();
+    if (!actor) return NextResponse.json({ ok: false, error: "Sign in to upload photos." }, { status: 401 });
     const form = await req.formData();
     const file = form.get("file") as File | null;
 
@@ -53,6 +57,13 @@ export async function POST(req: Request) {
     if (!userSlug) {
       return NextResponse.json({ ok: false, error: "Missing userSlug" }, { status: 400 });
     }
+    const user = await prisma.user.findFirst({
+      where: { AND: [editablePlayerUsers(actor), { OR: [
+        { slug: userSlug }, { email: { startsWith: `${userSlug}@`, mode: "insensitive" } },
+      ] }] },
+      select: { id: true, slug: true },
+    });
+    if (!user) return NextResponse.json({ ok: false, error: "Photo access denied." }, { status: 403 });
 
     // Size guard (35 MB)
     if (file.size > MAX_BYTES) {
@@ -87,16 +98,6 @@ export async function POST(req: Request) {
 // Persist to DB so the public page picks it up immediately.
 // Robust lookup: by slug OR by email local-part (e.g., "braden.little2@").
 try {
-  const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { slug: userSlug },
-        { email: { startsWith: `${userSlug}@`, mode: "insensitive" } },
-      ],
-    },
-    select: { id: true, slug: true },
-  });
-
   if (user) {
     await prisma.user.update({
       where: { id: user.id },

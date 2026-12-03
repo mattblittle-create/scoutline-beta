@@ -4,6 +4,8 @@ import { getByEmail, saveUser, StoredUser } from "@/lib/devStore"; // dev fallba
 import { prisma } from "@/lib/prisma";
 import { slugifyName, generateUniqueSlug } from "@/lib/slug";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { registeredVideoEdits } from "@/lib/playerVideoUploads";
+import { playerProfileEditors } from "@/lib/playerProfileAccess";
 
 /** ================================
  *  Enumerations / options (keep in sync with client)
@@ -541,6 +543,16 @@ export async function GET(req: Request) {
     if (!email) {
       return NextResponse.json({ ok: false, error: "Missing email" }, { status: 400 });
     }
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ ok: false, error: "Sign in to view player profile details." }, { status: 401 });
+
+    const row = await prisma.playerProfile.findFirst({
+      where: { email, ...playerProfileEditors(user) },
+      select: { id: true, data: true, schemaVersion: true, updatedAt: true, playerPlanTier: true, hasActiveTeamBilling: true },
+    });
+    if (!row && user.email.toLowerCase() !== email) {
+      return NextResponse.json({ ok: false, error: "Player profile access denied." }, { status: 403 });
+    }
 
     // ✅ Cancellation access cutoff (effective end-of-period)
     const gate = await enforcePlayerCancellationGate(email);
@@ -554,11 +566,6 @@ export async function GET(req: Request) {
         { status: 403 }
       );
     }
-
-const row = await prisma.playerProfile.findUnique({
-  where: { email },
-  select: { id: true, data: true, schemaVersion: true, updatedAt: true, playerPlanTier: true, hasActiveTeamBilling: true },
-});
 
     if (row?.data) {
       const fn = (row.data as any)?.firstName || null;
@@ -709,7 +716,7 @@ if (emailChanged) {
     // Load existing profile so we can preserve docs when not re-sent
 const existing = await prisma.playerProfile.findFirst({
   where: currentUserId
-    ? { userId: currentUserId }
+    ? { OR: [{ userId: currentUserId }, { userId: null, email: { equals: oldEmail, mode: "insensitive" } }] }
     : { email: { equals: oldEmail, mode: "insensitive" } },
   select: { id: true, email: true, userId: true, data: true, playerPlanTier: true, hasActiveTeamBilling: true },
 });
@@ -1200,47 +1207,7 @@ const existing = await prisma.playerProfile.findFirst({
           return existingLocalVideos;
         }
 
-        const list = Array.isArray(src.localVideos) ? src.localVideos : [];
-        if (existing?.playerPlanTier === "WALK_ON" && !existing.hasActiveTeamBilling && list.length > 3) {
-          const existingIds = new Set(existingLocalVideos.map((video: { id?: string }) => video.id));
-          if (list.some((video: { id?: string } | null) => !existingIds.has(video?.id))) {
-            return existingLocalVideos;
-          }
-        }
-
-        return list
-          .map((v: any) => {
-            const id = typeof v?.id === "string" ? v.id.trim() : "";
-            const publicUrl =
-              typeof v?.publicUrl === "string"
-                ? v.publicUrl.trim()
-                : typeof v?.url === "string"
-                ? v.url.trim()
-                : "";
-
-            if (!id || !publicUrl) return null;
-
-            const title = typeof v?.title === "string" ? v.title.trim() : undefined;
-            const fileType =
-              typeof v?.fileType === "string" ? v.fileType.trim() : undefined;
-            const fileSize = Number.isFinite(Number(v?.fileSize))
-              ? Number(v.fileSize)
-              : undefined;
-            const addedAt = Number.isFinite(Number(v?.addedAt))
-              ? Number(v.addedAt)
-              : Date.now();
-
-            const category =
-              v?.category === "Hitting" ||
-              v?.category === "Fielding" ||
-              v?.category === "Pitching" ||
-              v?.category === "Baserunning"
-                ? v.category
-                : null;
-
-            return { id, title, publicUrl, fileType, fileSize, addedAt, category };
-          })
-          .filter(Boolean);
+        return registeredVideoEdits(src.localVideos, existingData);
       })(),
 
       social: (() => {

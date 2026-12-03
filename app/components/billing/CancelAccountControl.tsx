@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { BillingPlanChangeControl } from "@/app/components/billing/PlanUpgrade";
 
 const NAVY = "#0f172a";
 const BLUE = "#0ea5e9";
@@ -23,19 +24,12 @@ export default function CancelAccountControl(props: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const endpoint =
-    props.kind === "TEAM" ? "/api/team/billing/cancel" : "/api/player/billing/cancel";
+  if (props.kind === "PLAYER") return <BillingPlanChangeControl playerProfileId={props.targetId} kind="CANCEL" disabled={props.disabled} />;
 
-  const payload =
-    props.kind === "TEAM" ? { teamId: props.targetId } : { playerProfileId: props.targetId };
-
-  const title =
-    props.kind === "TEAM" ? "Cancel ScoutLine Teams Account" : "Cancel ScoutLine Account";
-
-  const bodyText =
-    props.kind === "TEAM"
-      ? `In order to cancel your ScoutLine Teams account, click the Confirm button below. If you do not want to cancel your account, click the Never Mind button below. Cancelling your account will stop future renewals. Your Teams account will remain active through the end of the current paid billing period. ScoutLine does not issue prorated refunds for partial billing periods. At that time, log-in access to ScoutLine will be removed and you will no longer be able to access or edit the player profile(s) or send teaser card(s) to coaches. If you need to remove player(s) from the roster in order to update monthly billing per player, do this from your Team Roster section.`
-      : `In order to cancel your ScoutLine account, click the Confirm button below. If you do not want to cancel your account, click the Never Mind button below. Cancelling your account will stop future renewals. Your account will remain active through the end of the current paid billing period. ScoutLine does not issue prorated refunds for partial billing periods. At that time, log-in access to ScoutLine will be removed and you will no longer be able to access or edit the player profile or send the teaser card to coaches. If you still want to have access to your player profile without being charged monthly, you can change the Plan Tier to Redshirt — FREE. Note that updating the Plan Tier may result in less functionality on the profile compared to your current plan.`;
+  const endpoint = "/api/team/billing/cancel";
+  const payload = { teamId: props.targetId };
+  const title = "Cancel ScoutLine Teams Account";
+  const bodyText = `In order to cancel your ScoutLine Teams account, click the Confirm button below. If you do not want to cancel your account, click the Never Mind button below. Cancelling your account will stop future renewals. Your Teams account will remain active through the end of the current paid billing period. ScoutLine does not issue prorated refunds for partial billing periods. At that time, log-in access to ScoutLine will be removed and you will no longer be able to access or edit the player profile(s) or send teaser card(s) to coaches. If you need to remove player(s) from the roster in order to update monthly billing per player, do this from your Team Roster section.`;
 
   async function confirm() {
     setMsg(null);

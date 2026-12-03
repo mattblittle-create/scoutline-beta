@@ -19,6 +19,7 @@ import { PlayerProfilePayload } from "@/app/lib/types/player";
 import * as XLSX from "xlsx";
 import { normalizePlanTier } from "@/app/lib/visibility";
 import { planTierLabelFromDb } from "@/lib/billing/plans";
+import { PLAN_UPGRADED_EVENT, PlayerUpgradeScope } from "@/app/components/billing/PlanUpgrade";
 
 const POS_OPTIONS = ["P", "C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "Utility", "CIF", "MIF", "OF"] as const;
 const SECONDARY_OPTIONS = ["P", "C", "1B", "2B", "SS", "3B", "LF", "CF", "RF", "Utility", "CIF", "MIF", "OF", "none"] as const;
@@ -530,6 +531,14 @@ const [naiaEcid, setNaiaEcid] = React.useState<string>("");
   const [planTier, setPlanTier] =
     useState<"Redshirt" | "Walk-On" | "All-American" | "Teams" | "">("");
   const [playerProfileId, setPlayerProfileId] = useState<string | null>(null);
+  useEffect(() => {
+    function onUpgrade(event: Event) {
+      const detail = (event as CustomEvent<{ playerProfileId: string; plan: "WALK_ON" | "ALL_AMERICAN" }>).detail;
+      if (detail?.playerProfileId === playerProfileId && detail.plan) setPlanTier(planTierLabelFromDb(detail.plan));
+    }
+    window.addEventListener(PLAN_UPGRADED_EVENT, onUpgrade);
+    return () => window.removeEventListener(PLAN_UPGRADED_EVENT, onUpgrade);
+  }, [playerProfileId]);
 
   // NEW: Player Bio (Athletics)
   const [playerBio, setPlayerBio] = useState<string>("");
@@ -2327,6 +2336,7 @@ const videoSocialPatch: Partial<PlayerProfilePayload> =
   }
 
 return (
+  <PlayerUpgradeScope.Provider value={playerProfileId}>
   <main style={{ maxWidth: 860, margin: "0 auto" }}>
     <div
       style={{
@@ -2973,6 +2983,7 @@ style={{
         </div>
       </form>
     </main>
+  </PlayerUpgradeScope.Provider>
     );
 }
 

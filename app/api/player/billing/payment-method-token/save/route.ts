@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createBillingAuditLog } from "@/lib/billing/billingAudit";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,8 @@ function clean(value: unknown) {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getRealUser();
+    if (!user) return NextResponse.json({ ok: false, error: "Sign in to manage payment methods." }, { status: 401 });
     const body = await req.json().catch(() => ({}));
 
     const playerProfileId = clean(body?.playerProfileId);
@@ -34,8 +37,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const profile = await prisma.playerProfile.findUnique({
-      where: { id: playerProfileId },
+    const profile = await prisma.playerProfile.findFirst({
+      where: {
+        id: playerProfileId,
+        hasActiveTeamBilling: false,
+        OR: [
+          { userId: user.id },
+          { userId: null, email: user.email },
+          { parentLinks: { some: { parentProfile: { userId: user.id } } } },
+        ],
+        planUpgradeRequests: { none: { status: "PROCESSING" } },
+      },
       select: {
         id: true,
       },
@@ -70,7 +82,7 @@ export async function POST(req: NextRequest) {
     });
 
     await createBillingAuditLog({
-      actorType: "PLAYER",
+      actorType: user.role === "PARENT" ? "PARENT" : "PLAYER",
       targetType: "PLAYER_PROFILE",
       targetId: playerProfileId,
       eventType: "PAYMENT_METHOD_TOKEN_UPDATED",

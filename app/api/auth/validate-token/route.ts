@@ -14,6 +14,7 @@ function normalizePurpose(v: unknown) {
   if (s === "SET_PASSWORD") return "SET_PASSWORD";
   if (s === "RESET_PASSWORD") return "RESET_PASSWORD";
   if (s === "VERIFY_EMAIL") return "VERIFY_EMAIL";
+  if (s === "PARENT_SETUP") return "PARENT_SETUP";
   return "";
 }
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
 
     const token = await findValidVerificationToken({
       rawToken,
-      purpose: purpose as "SET_PASSWORD" | "RESET_PASSWORD" | "VERIFY_EMAIL",
+      purpose,
     });
 
     if (!token) {

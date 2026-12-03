@@ -1,5 +1,7 @@
 // app/dashboard/player/profile/TabAthletics.tsx
 "use client";
+
+import { PlanFeature } from "@/app/components/billing/PlanUpgrade";
 import React from "react";
 
 type CollegeOption = { id: string; name: string };
@@ -762,7 +764,8 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
       </div>
 
       {/* HS Game Schedule Link */}
-      {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
+      <PlanFeature allowed={canEditScheduleLinks} feature="Schedule Link" plan="WALK_ON">
+      <div style={{ marginTop: 12 }}>
         <label style={labelStyle}>
           <span style={labelText}>HS Game Schedule Link</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -837,7 +840,8 @@ opacity: athleticsLocked ? 0.6 : 1,
             </div>
           )}
         </label>
-      </div>}
+      </div>
+      </PlanFeature>
 
       {/* HS Team Website */}
       <div style={{ marginTop: 12 }}>
@@ -965,7 +969,8 @@ opacity: athleticsLocked ? 0.6 : 1,
       </div>
 
       {/* Travel Team schedule link + Private */}
-      {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
+      <PlanFeature allowed={canEditScheduleLinks} feature="Schedule Link" plan="WALK_ON">
+      <div style={{ marginTop: 12 }}>
         <label style={labelStyle}>
           <span style={labelText}>Travel Team Game Schedule Link</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -1040,7 +1045,8 @@ opacity: athleticsLocked ? 0.6 : 1,
             </div>
           )}
         </label>
-      </div>}
+      </div>
+      </PlanFeature>
 
       {/* Travel Team Website */}
       <div style={{ marginTop: 12 }}>
@@ -1228,7 +1234,8 @@ opacity: athleticsLocked ? 0.6 : 1,
                   </label>
                 </div>
 
-                {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
+                <PlanFeature allowed={canEditScheduleLinks} feature="Schedule Link" plan="WALK_ON">
+                <div style={{ marginTop: 12 }}>
                   <label style={labelStyle}>
                     <span style={labelText}>Other Team Game Schedule Link</span>
                     <input
@@ -1302,7 +1309,8 @@ opacity: athleticsLocked ? 0.6 : 1,
                       </div>
                     )}
                   </label>
-                </div>}
+                </div>
+                </PlanFeature>
 
                 <div style={{ marginTop: 12 }}>
                   <label style={labelStyle}>

@@ -26,7 +26,9 @@ function PlayerBillingPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [plan, setPlan] = useState<"WALK_ON" | "ALL_AMERICAN">("WALK_ON");
+  const [plan, setPlan] = useState<"WALK_ON" | "ALL_AMERICAN">(() =>
+    searchParams.get("plan") === "all-american" ? "ALL_AMERICAN" : "WALK_ON"
+  );
   const [cadence, setCadence] = useState<"monthly" | "annual">("monthly");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>(PaymentMethod.CARD);

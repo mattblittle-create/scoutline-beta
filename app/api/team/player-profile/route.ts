@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { getByEmail, getBySlug } from "@/lib/devStore";
+import { canUsePaidPlayerProfileFields, effectivePlayerPlan } from "@/app/lib/visibility";
+import { registeredVideoEdits } from "@/lib/playerVideoUploads";
 
 function jsonError(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
@@ -71,6 +73,9 @@ async function assertTeamAdminCanAccessPlayer(playerProfileId: string) {
           email: true,
           userId: true,
           data: true,
+          playerPlanTier: true,
+          hasActiveTeamBilling: true,
+          playerCancelEffectiveAt: true,
         },
       },
     },
@@ -599,6 +604,14 @@ if (!isObj(incomingAtomic)) {
 }
 
     const existing = (access.playerProfile.data as any) ?? {};
+    if (access.playerProfile.playerCancelEffectiveAt && access.playerProfile.playerCancelEffectiveAt <= new Date()) {
+      return jsonError("This player profile is no longer active.", 403);
+    }
+    if (!canUsePaidPlayerProfileFields(effectivePlayerPlan(access.playerProfile))) {
+      for (const key of ["localVideos", "videoSocial", "coaches", "references", "coachesReferences"]) delete incomingAtomic[key];
+    }
+    if (Array.isArray(incomingAtomic.localVideos)) incomingAtomic.localVideos = registeredVideoEdits(incomingAtomic.localVideos, existing);
+    if (Array.isArray(incomingAtomic.videoSocial?.localVideos)) incomingAtomic.videoSocial.localVideos = registeredVideoEdits(incomingAtomic.videoSocial.localVideos, existing);
 const patch = buildAllowedTeamAdminPatch(
   incomingAtomic,
   access.user,

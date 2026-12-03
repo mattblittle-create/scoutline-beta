@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPlayerParentInvite } from "@/lib/email/sendPlayerParentInvite";
+import { sendEmail, wrapHtml } from "@/lib/email";
 import { sendSetPasswordEmail } from "@/lib/email/sendSetPasswordEmail";
 import {
   createVerificationToken,
@@ -70,42 +71,26 @@ async function sendInviteEmails(args: {
 }) {
   const { invitedEmail, parentEmail, rawInviteToken, teamName } = args;
 
-  await invalidateExistingTokens({
-    email: invitedEmail,
-    purpose: "SET_PASSWORD",
-  });
-
-  const playerTokenResult = await createVerificationToken({
-    email: invitedEmail,
-    purpose: "SET_PASSWORD",
-  });
-
   const playerNextPath = `/team/invite/accept?token=${encodeURIComponent(
     rawInviteToken
   )}`;
-
-  const playerSetPasswordUrl = `${getBaseUrl()}/set-password?token=${encodeURIComponent(
-    playerTokenResult.rawToken
-  )}&next=${encodeURIComponent(playerNextPath)}`;
-
-  await sendSetPasswordEmail({
-    to: invitedEmail,
-    rawToken: playerTokenResult.rawToken,
-    roleLabel: "ScoutLine player account",
-    nextPath: playerNextPath,
-  });
+  const player = await prisma.user.findUnique({ where: { email: invitedEmail }, select: { passwordHash: true } });
+  if (player?.passwordHash) {
+    const login = `${getBaseUrl()}/login?next=${encodeURIComponent(playerNextPath)}`;
+    await sendEmail(invitedEmail, "Your ScoutLine team invitation", wrapHtml(`<p><a href="${login}">Sign in to review your team invitation</a></p>`));
+  } else {
+    await invalidateExistingTokens({ email: invitedEmail, purpose: "SET_PASSWORD" });
+    const { rawToken } = await createVerificationToken({ email: invitedEmail, purpose: "SET_PASSWORD" });
+    await sendSetPasswordEmail({ to: invitedEmail, rawToken, roleLabel: "ScoutLine player account", nextPath: playerNextPath });
+  }
 
   let parentSetPasswordUrl: string | null = null;
 
   if (parentEmail) {
-    await invalidateExistingTokens({
-      email: parentEmail,
-      purpose: "SET_PASSWORD",
-    });
-
     const parentTokenResult = await createVerificationToken({
       email: parentEmail,
-      purpose: "SET_PASSWORD",
+      purpose: "PARENT_SETUP",
+      parentPlayerEmail: invitedEmail,
     });
 
     parentSetPasswordUrl =
@@ -131,13 +116,13 @@ async function sendInviteEmails(args: {
     playerSetup: {
       sent: true,
       to: invitedEmail,
-      setPasswordLink: playerSetPasswordUrl,
+      setPasswordLink: null,
     },
     parentSetup: parentEmail
       ? {
           sent: true,
           to: parentEmail,
-          setPasswordLink: parentSetPasswordUrl,
+          setPasswordLink: null,
         }
       : {
           sent: false,

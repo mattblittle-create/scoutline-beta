@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BillingPlanChangeControl, PLAN_UPGRADED_EVENT } from "@/app/components/billing/PlanUpgrade";
 import { getBasePriceCents, planTierLabelFromDb, type Cadence } from "@/lib/billing/plans";
 import BillingDiscountCodeRedeem from "../../../team/billing/BillingDiscountCodeRedeem";
 
@@ -12,20 +14,28 @@ type ActiveDiscount = { code: string; type: string; value: number; endsAt: strin
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const box = { padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 };
 
-export default function PlayerPlanSummary({ profileId, currentPlan, cadence, currentTotal, activeDiscount }: {
+export default function PlayerPlanSummary({ profileId, currentPlan, cadence, currentTotal, activeDiscount, cancelScheduled }: {
   profileId: string;
   currentPlan: PlayerPlan;
   cadence: Cadence;
   currentTotal: number;
   activeDiscount: ActiveDiscount | null;
+  cancelScheduled: boolean;
 }) {
   const [plan, setPlan] = useState(currentPlan);
   const [preview, setPreview] = useState<DiscountPreview | null>(null);
+  const router = useRouter();
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    window.addEventListener(PLAN_UPGRADED_EVENT, refresh);
+    return () => window.removeEventListener(PLAN_UPGRADED_EVENT, refresh);
+  }, [router]);
   const changed = plan !== currentPlan;
   const base = getBasePriceCents(plan, cadence);
   const total = changed ? preview?.totalCents ?? base : currentTotal;
   const discount = changed ? preview?.discountAmountCents ?? 0 : Math.max(0, base - total);
   const code = changed ? preview?.code : activeDiscount?.code;
+  const kind = plans.indexOf(plan) > plans.indexOf(currentPlan) ? "UPGRADE" : "DOWNGRADE";
 
   return (
     <>
@@ -49,9 +59,18 @@ export default function PlayerPlanSummary({ profileId, currentPlan, cadence, cur
           <div style={{ ...box, gridColumn: "1 / -1" }} aria-live="polite">
             Total Due{changed ? " (plan estimate)" : ""}<br /><strong>{money.format(total / 100)}</strong>
             <p>Credit card payments include a 3% processing fee. Debit card payments have no processing fee.</p>
-            {changed && <p>Price preview. Your current plan remains active.</p>}
+            {changed && <p>Review the plan change for the effective date and any prorated charge.</p>}
           </div>
         </div>
+        {changed && !cancelScheduled && (
+          <div style={{ marginTop: 12 }}>
+            {activeDiscount || (preview && preview.totalCents !== base) ? (
+              <p>Contact ScoutLine billing to change plans with a discount.</p>
+            ) : (
+              <BillingPlanChangeControl key={plan} playerProfileId={profileId} kind={kind} plan={plan} label="Review plan change" />
+            )}
+          </div>
+        )}
       </section>
       <div style={{ marginTop: 14 }}>
         <BillingDiscountCodeRedeem
@@ -68,4 +87,3 @@ export default function PlayerPlanSummary({ profileId, currentPlan, cadence, cur
     </>
   );
 }
-

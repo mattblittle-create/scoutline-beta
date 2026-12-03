@@ -209,7 +209,7 @@ export async function applySuccessfulPlayerPayment({
     const cadence = inferCadenceFromInvoice(invoice.cadence);
 
     const plan = normalizePlan(
-      invoice.playerProfile.playerPlanTier?.toString?.() ||
+      invoice.requestedPlanTier ?? invoice.playerProfile.playerPlanTier?.toString?.() ??
         "REDSHIRT"
     );
 
@@ -289,6 +289,7 @@ await tx.playerInvoice.update({
           PLAYER_BILLING_STATUS.ACTIVE,
         playerBillingCadence: cadence,
         playerPlanTier: plan,
+        ...(invoice.requestedPlanTier ? { requestedPlayerPlanTier: null } : {}),
         playerCancelRequestedAt: null,
         playerCancelEffectiveAt: null,
         profileState: "PLAYER_OWNED_ACTIVE",
@@ -547,12 +548,18 @@ export async function applyFailedPlayerPayment({
       },
     });
 
+    const removeInitialEntitlement = invoice.status === InvoiceStatus.PAID && Boolean(invoice.requestedPlanTier) &&
+      invoice.playerProfile.playerPlanTier === invoice.requestedPlanTier && !invoice.playerProfile.hasActiveTeamBilling;
     await tx.playerProfile.update({
       where: {
         id:
           invoice.playerProfileId,
       },
       data: {
+        ...(removeInitialEntitlement ? {
+          playerPlanTier: Plan.REDSHIRT,
+          requestedPlayerPlanTier: invoice.requestedPlanTier,
+        } : {}),
         hasActivePlayerBilling:
           false,
 
@@ -560,6 +567,9 @@ export async function applyFailedPlayerPayment({
           PLAYER_BILLING_STATUS.PAST_DUE,
       },
     });
+    if (removeInitialEntitlement && invoice.playerProfile.userId) {
+      await tx.player.updateMany({ where: { userId: invoice.playerProfile.userId }, data: { plan: Plan.REDSHIRT } });
+    }
 
     await createBillingAuditLog({
       actorType: "SYSTEM",

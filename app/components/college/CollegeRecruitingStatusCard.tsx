@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
+import { LockedPlanFeature, PLAN_UPGRADED_EVENT } from "@/app/components/billing/PlanUpgrade";
 
 type Props = {
   collegeId: string;
@@ -95,9 +96,11 @@ export default function CollegeRecruitingStatusCard({
     }
 
     load();
+    window.addEventListener(PLAN_UPGRADED_EVENT, load);
 
     return () => {
       cancelled = true;
+      window.removeEventListener(PLAN_UPGRADED_EVENT, load);
     };
   }, [collegeId]);
 
@@ -230,7 +233,7 @@ export default function CollegeRecruitingStatusCard({
     );
   }
 
-  if (!canSaveSchools) return null;
+  if (!canSaveSchools) return <LockedPlanFeature feature="Target Schools List" plan="ALL_AMERICAN" />;
 
   return (
     <section style={cardStyle}>
