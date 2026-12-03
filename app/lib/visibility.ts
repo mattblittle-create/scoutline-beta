@@ -42,6 +42,16 @@ export type FeatureKey =
 const isAAOrTeams = (plan: PlanTier) => plan === "ALL_AMERICAN" || plan === "TEAMS";
 const isWalkOnPlus = (plan: PlanTier) => plan === "WALK_ON" || isAAOrTeams(plan);
 
+export const canEmailCollegeCoaches = isWalkOnPlus;
+export const canUseCoachChat = isAAOrTeams;
+export const canUseAdvancedPlayerFeatures = isAAOrTeams;
+export const canUsePaidPlayerProfileFields = isWalkOnPlus;
+export const canUseProgramFitScore = isWalkOnPlus;
+
+export function effectivePlayerPlan(profile: { playerPlanTier: string; hasActiveTeamBilling: boolean } | null | undefined): PlanTier {
+  return normalizePlanTier(profile?.hasActiveTeamBilling ? "TEAM" : profile?.playerPlanTier);
+}
+
 export function normalizePlanTier(plan?: string | null): PlanTier {
   const p = String(plan || "").trim().toLowerCase();
   if (p === "teams" || p === "team") return "TEAMS";
@@ -115,9 +125,7 @@ export function canViewSection(ctx: VisibilityContext, section: SectionKey): boo
       return isWalkOnPlus(plan);
 
     case "CHAT":
-      // If you later gate chat, do it here.
-      // For now: only if not dormant and plan has video/social (or another rule)
-      return plan !== "REDSHIRT";
+      return canUseCoachChat(plan);
 
     default:
       return true;

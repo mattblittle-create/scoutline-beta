@@ -2,6 +2,9 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
+import { validateAndComputeDiscount } from "@/lib/billing/discounts";
+import { normalizeCadence, normalizePlanTierDb } from "@/lib/billing/plans";
 
 function normCode(v: string) {
   return String(v || "").trim().toUpperCase();
@@ -39,6 +42,32 @@ export async function POST(req: Request) {
     if (!targetId) return NextResponse.json({ ok: false, error: "Missing targetId" }, { status: 400 });
     if (!planTier) return NextResponse.json({ ok: false, error: "Missing planTier" }, { status: 400 });
     if (!cadence) return NextResponse.json({ ok: false, error: "Missing cadence" }, { status: 400 });
+
+    if (targetType === "PLAYER") {
+      const user = await getRealUser();
+      if (!user) return NextResponse.json({ ok: false, error: "Sign in to manage discounts." }, { status: 401 });
+      const profile = await prisma.playerProfile.findFirst({
+        where: { id: targetId, OR: [
+          { userId: user.id },
+          { userId: null, email: user.email },
+          { parentLinks: { some: { parentProfile: { userId: user.id } } } },
+        ] },
+        select: { playerPlanTier: true, playerBillingCadence: true },
+      });
+      if (!profile) return NextResponse.json({ ok: false, error: "Player account unavailable." }, { status: 404 });
+      if (body.preview === true) {
+        const quote = await validateAndComputeDiscount({ code: codeInput, targetType, targetId, planTierRaw: planTier, cadenceRaw: profile.playerBillingCadence });
+        if (!quote.ok) return NextResponse.json({ ok: false, error: quote.reason }, { status: 400 });
+        return NextResponse.json({ ok: true, quote: {
+          code: codeInput,
+          totalCents: quote.totalCents,
+          discountAmountCents: Math.max(0, quote.basePriceCents - quote.totalCents),
+        } });
+      }
+      if (normalizePlanTierDb(planTier) !== profile.playerPlanTier || normalizeCadence(cadence) !== normalizeCadence(profile.playerBillingCadence)) {
+        return NextResponse.json({ ok: false, error: "Apply the code to your current plan." }, { status: 400 });
+      }
+    }
 
     const dc = await prisma.discountCode.findUnique({ where: { code: codeInput } });
     if (!dc) return NextResponse.json({ ok: false, error: "Code not found" }, { status: 404 });
@@ -167,3 +196,4 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: err?.message || "Unknown error" }, { status: 500 });
   }
 }
+
