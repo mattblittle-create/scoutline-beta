@@ -798,7 +798,7 @@ async function getCurrentPlayerProfile() {
       },
     }));
 
-  if (!profile || !canUseProgramFitScore(effectivePlayerPlan(profile))) return null;
+  if (!profile) return null;
 
   const data = (profile.data || {}) as any;
   const normalized = data?.normalized || data;
@@ -812,6 +812,7 @@ async function getCurrentPlayerProfile() {
 
   return {
     id: profile.id,
+    canSeeProgramFit: canUseProgramFitScore(effectivePlayerPlan(profile)),
     player: {
       gpa:
         asNumber(user.Player?.gpa) ??
@@ -1089,7 +1090,7 @@ select: {
           }
         }
 
-        if (!profile || !baseball) {
+        if (!profile?.canSeeProgramFit || !baseball) {
           return {
             ...college,
             distance,
