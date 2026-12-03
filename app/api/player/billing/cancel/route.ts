@@ -1,18 +1,12 @@
-import { nextMonthlyBillingDate } from "@/lib/billing/monthlyBillingDate";
 // app/api/player/billing/cancel/route.ts
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
 
 
 
-function addYears(date: Date, years: number) {
-  const next = new Date(date);
-  next.setFullYear(next.getFullYear() + years);
-  return next;
-}
-
-async function resolveCancellationEffectiveAt(playerProfileId: string, cadence: "monthly" | "annual") {
+async function resolveCancellationEffectiveAt(playerProfileId: string) {
   const now = new Date();
 
   const latestPaidInvoice = await prisma.playerInvoice.findFirst({
@@ -29,11 +23,13 @@ async function resolveCancellationEffectiveAt(playerProfileId: string, cadence: 
     return latestPaidInvoice.periodEnd;
   }
 
-  return cadence === "annual" ? addYears(now, 1) : nextMonthlyBillingDate(now);
+  return now;
 }
 
 export async function POST(req: Request) {
   try {
+    const user = await getRealUser();
+    if (!user) return NextResponse.json({ ok: false, error: "Sign in to manage player billing." }, { status: 401 });
     const body = await req.json().catch(() => ({}));
     const playerProfileId = String(body?.playerProfileId || "").trim();
 
@@ -44,33 +40,26 @@ export async function POST(req: Request) {
       );
     }
 
-    const profile = await prisma.playerProfile.findUnique({
-      where: { id: playerProfileId },
+    const profile = await prisma.playerProfile.findFirst({
+      where: { id: playerProfileId, hasActiveTeamBilling: false, parentLinks: { some: { parentProfile: { userId: user.id } } } },
       select: {
         id: true,
-        playerBillingCadence: true,
-        playerBillingStatus: true,
         playerCancelRequestedAt: true,
         playerCancelEffectiveAt: true,
-      } as any,
+      },
     });
 
     if (!profile) {
       return NextResponse.json(
-        { ok: false, error: "Player profile not found" },
-        { status: 404 }
+        { ok: false, error: "A linked parent must approve cancellation of an individual player plan." },
+        { status: 403 }
       );
     }
 
     const now = new Date();
-    const cadence =
-      String((profile as any).playerBillingCadence || "monthly").toLowerCase() === "annual"
-        ? "annual"
-        : "monthly";
+    const existingEffective = profile.playerCancelEffectiveAt;
 
-    const existingEffective = (profile as any).playerCancelEffectiveAt as Date | null;
-
-    if (existingEffective && existingEffective.getTime() > now.getTime()) {
+    if (existingEffective) {
       return NextResponse.json({
         ok: true,
         effectiveAt: existingEffective,
@@ -79,16 +68,14 @@ export async function POST(req: Request) {
       });
     }
 
-    const effectiveAt = await resolveCancellationEffectiveAt(playerProfileId, cadence);
-    const wasHardCanceled = (profile as any).playerBillingStatus === "Canceled";
+    const effectiveAt = await resolveCancellationEffectiveAt(playerProfileId);
 
     await prisma.playerProfile.update({
       where: { id: playerProfileId },
       data: {
         playerCancelRequestedAt: now,
         playerCancelEffectiveAt: effectiveAt,
-        ...(wasHardCanceled ? ({ playerBillingStatus: "Active" } as any) : {}),
-      } as any,
+      },
     });
 
     return NextResponse.json({
