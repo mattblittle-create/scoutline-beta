@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getRealUser } from "@/lib/auth/getCurrentUser";
+import { getAdminContext } from "@/lib/admin/getAdminContext";
 
 import DevPlayerSelector from "./DevPlayerSelector";
 import PlayerBillingAdminTools from "./PlayerBillingAdminTools";
@@ -145,24 +148,48 @@ export default async function PlayerBillingPage(props: {
   const qp = searchParams["playerProfileId"];
   const playerProfileIdFromQuery = Array.isArray(qp) ? qp[0] : qp;
 
-  // ✅ single source of truth (string or null)
-  const rawId = playerProfileIdFromQuery || getDevPlayerProfileIdFromCookie();
-  const profileIdStr = typeof rawId === "string" && rawId.trim() ? rawId.trim() : null;
+  const user = await getRealUser();
+  if (!user) redirect("/login?next=%2Fdashboard%2Fplayer%2Fprofile%2Fbilling");
+  const admin = await getAdminContext();
+  const canSetPlan = admin.ok && admin.roles.some((role) => role === "SCOUTLINE_ADMIN" || role === "BILLING_ADMIN");
+  const showDevSelector = process.env.NODE_ENV !== "production" && canSetPlan;
+  const rawId = playerProfileIdFromQuery || (showDevSelector ? getDevPlayerProfileIdFromCookie() : null);
+  const requestedProfileId = rawId?.trim() || null;
+  const linkedParent = { parentLinks: { some: { parentProfile: { userId: user.id } } } };
 
-  const profile = profileIdStr
-    ? await prisma.playerProfile.findUnique({
-        where: { id: profileIdStr },
-        select: {
-          id: true,
-          email: true,
-          playerPlanTier: true,
-          playerBillingCadence: true,
-          playerBillingStatus: true,
-          playerCancelRequestedAt: true,
-          playerCancelEffectiveAt: true,
-        },
-      })
-    : null;
+  const profile = await prisma.playerProfile.findFirst({
+    where: {
+      ...(requestedProfileId ? { id: requestedProfileId } : {}),
+      ...((!canSetPlan || !requestedProfileId) ? {
+        OR: [
+          { userId: user.id },
+          { userId: null, email: user.email },
+          ...(requestedProfileId ? [linkedParent] : []),
+        ],
+      } : {}),
+    },
+    select: {
+      id: true,
+      email: true,
+      playerPlanTier: true,
+      playerBillingCadence: true,
+      playerBillingStatus: true,
+      playerCancelRequestedAt: true,
+      playerCancelEffectiveAt: true,
+    },
+  });
+  const profileIdStr = profile?.id ?? null;
+  if (!profile && !requestedProfileId) {
+    const linkedPlayers = await prisma.playerProfile.findMany({
+      where: linkedParent,
+      select: { id: true },
+      take: 2,
+    });
+    if (linkedPlayers.length === 1) {
+      redirect(`/dashboard/parent/player/${encodeURIComponent(linkedPlayers[0].id)}/billing`);
+    }
+    if (linkedPlayers.length > 1) redirect("/dashboard/parent");
+  }
 
   const nowMs = Date.now();
   const effectiveAtMs = profile?.playerCancelEffectiveAt ? new Date(profile.playerCancelEffectiveAt).getTime() : null;
@@ -282,7 +309,7 @@ const derivedStatus = computeDerivedStatusFromInvoices(
 
 return (
   <div style={{ padding: 16 }}>
-    <DevPlayerSelector />
+    {showDevSelector && <DevPlayerSelector />}
 
     <div
       style={{
@@ -307,7 +334,7 @@ return (
             {profile.email} • Status: {isCanceledNow ? "Canceled" : derivedStatus}
           </>
         ) : (
-          "No player selected yet. Use the Dev Player Loader above."
+          "No player billing profile is available for this account."
         )}
       </div>
 
@@ -403,7 +430,7 @@ return (
                 </div>
               </div>
 
-              {profileIdStr ? (
+              {profileIdStr && canSetPlan ? (
                 <div style={{ marginTop: 14 }}>
                   <PlayerBillingAdminTools
                     playerProfileId={profileIdStr}
