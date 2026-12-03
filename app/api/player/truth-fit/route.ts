@@ -10,7 +10,7 @@ import { getDistanceResult } from "@/lib/recommendations/distance";
 import { calculateProgramCompleteness } from "@/app/lib/college/programCompleteness";
 import { getCoordinatesForZip } from "@/lib/recommendations/zipCoordinates";
 import { getTeamAdminPlayerAccess } from "@/lib/team/getTeamAdminPlayerAccess";
-import { canUseAdvancedPlayerFeatures, effectivePlayerPlan } from "@/app/lib/visibility";
+import { canUseAdvancedPlayerFeatures, canUseProgramFitScore, effectivePlayerPlan } from "@/app/lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -108,7 +108,7 @@ async function getCurrentPlayerProfile(
 
     return {
       id: profile.id,
-      canEvaluate: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
+      plan: effectivePlayerPlan(profile),
       email: profile.email,
 
       player: {
@@ -225,7 +225,7 @@ async function getCurrentPlayerProfile(
 
   return {
     id: profile.id,
-    canEvaluate: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
+    plan: effectivePlayerPlan(profile),
     email: profile.email || user.email,
 
     player: {
@@ -303,8 +303,12 @@ export async function GET(req: NextRequest) {
     }
 
     const searchParams = req.nextUrl.searchParams;
-    if (!profile.canEvaluate) {
-      return NextResponse.json({ ok: false, error: "Player Evaluation requires All-American or Teams." }, { status: 403 });
+    const canEvaluate = canUseAdvancedPlayerFeatures(profile.plan);
+    if (searchParams.get("view") === "evaluation" && !canEvaluate) {
+      return NextResponse.json({ ok: false, error: "Recruiting Evaluation requires All-American or Teams." }, { status: 403 });
+    }
+    if (!canUseProgramFitScore(profile.plan)) {
+      return NextResponse.json({ ok: false, error: "Program Fit Score requires Walk-On, All-American, or Teams." }, { status: 403 });
     }
 
     const playerCoordinates = getCoordinatesForZip(profile.player.homeZip);
@@ -1104,10 +1108,10 @@ return NextResponse.json({
   summary: {
     dominantDivision,
     dominantFit,
-    projectionTier,
+    projectionTier: canEvaluate ? projectionTier : null,
     outlook,
-    topGaps,
-    divisionFits: orderedDivisionFits,
+    topGaps: canEvaluate ? topGaps : [],
+    divisionFits: canEvaluate ? orderedDivisionFits : orderedDivisionFits.map(({ division, fitTier, bestScore, count, isRecommendedLane }) => ({ division, fitTier, bestScore, count, isRecommendedLane })),
     recommendedLaneDivision,
   },
 filters: {
@@ -1118,7 +1122,13 @@ filters: {
   academicArea,
 },
       count: results.length,
-      results: finalResults,
+      results: canEvaluate ? finalResults : finalResults.map((item) => ({
+        college: item.college,
+        fitType: item.fitType,
+        geographyLabel: item.geographyLabel,
+        isTopRecommendation: item.isTopRecommendation,
+        truthFit: { score: item.truthFit.score, label: item.truthFit.label },
+      })),
     });
   } catch (err) {
     console.error("PLAYER_TRUTH_FIT_ERROR", err);

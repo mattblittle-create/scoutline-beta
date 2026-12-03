@@ -170,7 +170,7 @@ export async function GET(
 
     const searchParams = req.nextUrl.searchParams;
     if (!profile.canEvaluate) {
-      return NextResponse.json({ ok: false, error: "Player Evaluation requires All-American or Teams." }, { status: 403 });
+      return NextResponse.json({ ok: false, error: "Recruiting Evaluation requires All-American or Teams." }, { status: 403 });
     }
 
     const playerCoordinates = getCoordinatesForZip(profile.player.homeZip);

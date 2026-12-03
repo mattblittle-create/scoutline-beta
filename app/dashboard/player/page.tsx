@@ -6,7 +6,7 @@ import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/navigation";
 import SupportButton from "@/app/components/SupportButton";
-import { canUseAdvancedPlayerFeatures, canUseCoachChat, normalizePlanTier } from "@/app/lib/visibility";
+import { canUseAdvancedPlayerFeatures, canUseCoachChat, canUseProgramFitScore, normalizePlanTier } from "@/app/lib/visibility";
 
 type DashboardCardProps = {
   title: string;
@@ -1262,7 +1262,7 @@ const unreadChatCount = chatConversations.reduce(
           title="Suggested Programs"
           description="View ScoutLine-recommended college programs based on your profile, metrics, academics, and recruiting fit."
           href="/dashboard/player/suggested-programs"
-          disabled={!advancedAllowed}
+          disabled={!canUseProgramFitScore(plan)}
         />
 
         <DashboardCard

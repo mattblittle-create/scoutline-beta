@@ -46,6 +46,7 @@ export const canEmailCollegeCoaches = isWalkOnPlus;
 export const canUseCoachChat = isAAOrTeams;
 export const canUseAdvancedPlayerFeatures = isAAOrTeams;
 export const canUsePaidPlayerProfileFields = isWalkOnPlus;
+export const canUseProgramFitScore = isWalkOnPlus;
 
 export function effectivePlayerPlan(profile: { playerPlanTier: string; hasActiveTeamBilling: boolean } | null | undefined): PlanTier {
   return normalizePlanTier(profile?.hasActiveTeamBilling ? "TEAM" : profile?.playerPlanTier);

@@ -733,6 +733,7 @@ React.useEffect(() => {
       if (stateFilter !== "ALL") params.set("state", stateFilter);
       if (controlFilter !== "ALL") params.set("control", controlFilter);
 
+params.set("view", "evaluation");
 const qs = params.toString();
 
 const url =

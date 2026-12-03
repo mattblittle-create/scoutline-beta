@@ -87,8 +87,6 @@ const SECTIONS: FeatureSection[] = [
         key: "docs",
         availability: { redshirt: false, walkon: false, allamerican: true, team: true },
       },
-      { label: "College Search", key: "collegesearch", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
-      { label: "Target Schools List", key: "targetschools", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
     ],
   },
   {
@@ -109,7 +107,6 @@ const SECTIONS: FeatureSection[] = [
       { label: "Public Metric Growth Charts", key: "growth", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
       { label: "Coach References", key: "coachrefs", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       { label: "Athlete Bio", key: "athletebio", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
-      { label: "Player Evaluation", key: "playerevaluation", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
       { label: "Team-Wide Analytics Dashboard", key: "teamdash", availability: { redshirt: false, walkon: false, allamerican: false, team: true } },
       { label: "Team Roster Management", key: "roster", availability: { redshirt: false, walkon: false, allamerican: false, team: true } },
       {
@@ -117,6 +114,15 @@ const SECTIONS: FeatureSection[] = [
         key: "teambranding",
         availability: { redshirt: false, walkon: false, allamerican: false, team: true },
       },
+    ],
+  },
+  {
+    title: "Recruiting Assistant",
+    rows: [
+      { label: "College Search", key: "collegesearch", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
+      { label: "Target Schools List", key: "targetschools", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
+      { label: "Recruiting Evaluation", key: "playerevaluation", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
+      { label: "Program Fit Score", key: "programfit", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
     ],
   },
   {

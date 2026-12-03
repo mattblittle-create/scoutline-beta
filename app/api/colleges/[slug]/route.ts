@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { scoreCollegeFit } from "@/app/lib/truth-fit/scoreCollegeFit";
+import { canUseProgramFitScore, effectivePlayerPlan } from "@/app/lib/visibility";
 import { getBestMetricBenchmarks } from "@/app/lib/truth-fit/getBestMetricBenchmarks";
 import { calculateProgramCompleteness } from "@/app/lib/college/programCompleteness";
 
@@ -288,6 +289,8 @@ async function getCurrentPlayerProfile() {
           id: true,
           email: true,
           data: true,
+          playerPlanTier: true,
+          hasActiveTeamBilling: true,
         },
       },
     },
@@ -303,10 +306,12 @@ async function getCurrentPlayerProfile() {
         id: true,
         email: true,
         data: true,
+        playerPlanTier: true,
+        hasActiveTeamBilling: true,
       },
     }));
 
-  if (!profile) return null;
+  if (!profile || !canUseProgramFitScore(effectivePlayerPlan(profile))) return null;
 
   const data = (profile.data || {}) as any;
   const normalized = data?.normalized || data;
