@@ -52,7 +52,7 @@ const DISPLAY_PRICING: Record<
   string,
   { monthlyLabel?: string; annualLabel?: string; supportsAnnual?: boolean }
 > = {
-  redshirt: { monthlyLabel: "FREE with ads", supportsAnnual: false },
+  redshirt: { monthlyLabel: "Free · May include sponsor ads", supportsAnnual: false },
   "walk-on": { monthlyLabel: "$24.95 / month", annualLabel: "$265 / year", supportsAnnual: true },
   "all-american": { monthlyLabel: "$49.95 / month", annualLabel: "$510 / year", supportsAnnual: true },
   team: { monthlyLabel: "$39.95 / player / month", supportsAnnual: false },

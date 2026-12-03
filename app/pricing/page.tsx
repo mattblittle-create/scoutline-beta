@@ -33,7 +33,7 @@ const PLANS: Plan[] = [
     name: "Redshirt",
     tagline: "Just practicing",
     ctaHref: "/onboarding/redshirt",
-    priceMonthly: "FREE with ads",
+    priceMonthly: "Free · May include sponsor ads",
   },
   {
     key: "walkon",
