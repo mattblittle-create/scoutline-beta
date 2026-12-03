@@ -98,7 +98,7 @@ const SECTIONS: FeatureSection[] = [
       { label: "Team Schedule Links", key: "teamschedules", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       { label: "Manual Stat Data Input", key: "manualstats", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       {
-        label: "File Upload Stat Data Input with GameChanger",
+        label: "Upload Player Stats with GameChanger",
         key: "statfile",
         info: "Import stats from a single-player GameChanger export (CSV or Excel).",
         availability: { redshirt: false, walkon: false, allamerican: true, team: true },
@@ -117,10 +117,21 @@ const SECTIONS: FeatureSection[] = [
     ],
   },
   {
-    title: "Videos + Social Media",
+    title: "Videos + Social Media + Communication",
     rows: [
       { label: "Video Uploads", key: "videos", availability: { redshirt: "None", walkon: "Up to 3", allamerican: "Unlimited", team: "Unlimited" } },
       { label: "Social Media Connect", key: "social", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
+      {
+        label: "Email College Coaches from Target Programs",
+        key: "emailcc",
+        info: "Open an email draft when a coach email address is available.",
+        availability: { redshirt: true, walkon: true, allamerican: true, team: true },
+      },
+      {
+        label: "Reply to Coach-Initiated ScoutLine Chats",
+        key: "dmcc",
+        availability: { redshirt: true, walkon: true, allamerican: true, team: true },
+      },
     ],
   },
 ];
