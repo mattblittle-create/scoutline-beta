@@ -2,12 +2,17 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAdminContext } from "@/lib/admin/getAdminContext";
 
 const ALLOWED_PLANS = new Set(["REDSHIRT", "WALK_ON", "ALL_AMERICAN"]);
 const ALLOWED_CADENCE = new Set(["monthly"]);
 
 export async function POST(req: Request) {
   try {
+    const admin = await getAdminContext();
+    if (!admin.ok || !admin.roles.some((role) => role === "SCOUTLINE_ADMIN" || role === "BILLING_ADMIN")) {
+      return NextResponse.json({ ok: false, error: "Use the approved plan upgrade flow." }, { status: 403 });
+    }
     const body = await req.json().catch(() => ({}));
     const playerProfileId = String(body?.playerProfileId || "").trim();
     const planTier = String(body?.planTier || "").trim();
