@@ -9,7 +9,8 @@ import { getAdminContext } from "@/lib/admin/getAdminContext";
 
 import DevPlayerSelector from "./DevPlayerSelector";
 import PlayerBillingAdminTools from "./PlayerBillingAdminTools";
-import BillingDiscountCodeRedeem from "../../../team/billing/BillingDiscountCodeRedeem";
+import PlayerPlanSummary from "./PlayerPlanSummary";
+import { getBasePriceCents, normalizeCadence } from "@/lib/billing/plans";
 import PlayerBillingInvoices from "./PlayerBillingInvoices";
 import PlayerBillingPaymentMethod from "./PlayerBillingPaymentMethod";
 import { getTeamSponsoredBillingInfo } from "@/lib/billing/getTeamSponsoredBillingInfo";
@@ -17,24 +18,6 @@ import { getTeamSponsoredBillingInfo } from "@/lib/billing/getTeamSponsoredBilli
 import {
   PLAYER_BILLING_STATUS,
 } from "@/lib/billing/constants";
-
-function formatUSD(cents: number) {
-  const dollars = cents / 100;
-  return dollars.toLocaleString("en-US", { style: "currency", currency: "USD" });
-}
-
-const PRICE_CENTS = {
-  monthly: {
-    REDSHIRT: 0,
-    WALK_ON: 2495,
-    ALL_AMERICAN: 4995,
-  },
-  annual: {
-    REDSHIRT: 0,
-    WALK_ON: 26500,
-    ALL_AMERICAN: 51000,
-  },
-} as const;
 
 function getDevPlayerProfileIdFromCookie(): string | null {
   try {
@@ -198,7 +181,7 @@ export default async function PlayerBillingPage(props: {
   const isCanceledNow = effectiveAtMs != null && effectiveAtMs <= nowMs;
 
   // Player billing page should NEVER price TEAM (TEAM is priced on team billing pages).
-  const cadence = (profile?.playerBillingCadence || "monthly") as Cadence;
+  const cadence = normalizeCadence(profile?.playerBillingCadence) || "monthly";
 
   // If anything upstream ever feeds TEAM into player billing, we safely coerce it to WALK_ON.
   const planTierRaw = String((profile as any)?.playerPlanTier || "WALK_ON").toUpperCase();
@@ -207,12 +190,7 @@ export default async function PlayerBillingPage(props: {
       ? (planTierRaw as PlayerPlan)
       : "WALK_ON";
 
-  const BASE_PRICE_CENTS: Record<Cadence, Record<PlayerPlan, number>> = {
-    monthly: { REDSHIRT: 0, WALK_ON: 2495, ALL_AMERICAN: 4995 },
-    annual: { REDSHIRT: 0, WALK_ON: 26500, ALL_AMERICAN: 51000 },
-  };
-
-  const baseAmountCents = BASE_PRICE_CENTS[cadence][planTier];
+  const baseAmountCents = getBasePriceCents(planTier, cadence);
 
   // dev-safe Prisma delegates
   const p: any = prisma as any;
@@ -245,7 +223,7 @@ export default async function PlayerBillingPage(props: {
         break;
       }
       case "FIXED": {
-        totalCents = Math.max(0, baseAmountCents - Math.max(0, discountValue));
+        totalCents = Math.max(0, baseAmountCents - Math.round(Math.max(0, discountValue) * 100));
         break;
       }
       case "FREE_TRIAL": {
@@ -253,15 +231,13 @@ export default async function PlayerBillingPage(props: {
         break;
       }
       case "OVERRIDE_PRICE": {
-        totalCents = Math.max(0, discountValue);
+        totalCents = Math.round(Math.max(0, discountValue) * 100);
         break;
       }
       default:
         break;
     }
   }
-
-  const discountCents = Math.max(0, baseAmountCents - totalCents);
 
   const billingProfile: { paymentType: string | null; brand: string | null; last4: string | null } | null =
     profileIdStr && p.playerBillingProfile?.findUnique
@@ -382,53 +358,18 @@ return (
                 />
               ) : (
                 <>
-              <div
-                style={{
-                  marginTop: 14,
-                  border: "1px solid #e5e7eb",
-                  borderRadius: 14,
-                  padding: 14,
-                  background: "#fff",
-                }}
-              >
-                <div style={{ fontWeight: 900, marginBottom: 10 }}>Plan Summary</div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 }}>
-                    <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Plan</div>
-                    <div style={{ fontSize: 16, fontWeight: 900 }}>{String(planTier)}</div>
-                  </div>
-
-                  <div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 }}>
-                    <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Cadence</div>
-                    <div style={{ fontSize: 16, fontWeight: 900 }}>{cadence}</div>
-                  </div>
-
-                  <div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 }}>
-                    <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Base Price</div>
-                    <div style={{ fontSize: 16, fontWeight: 900 }}>{formatUSD(baseAmountCents)}</div>
-                  </div>
-
-                  <div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 }}>
-                    <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Discount</div>
-                    <div style={{ fontSize: 16, fontWeight: 900 }}>
-                      -{formatUSD(discountCents)}{" "}
-                      <span style={{ color: "#64748b", fontWeight: 800 }}>
-                        {activeApp?.discountCode ? `(${activeApp.discountCode.code})` : "(none)"}
-                      </span>
-                    </div>
-                  </div>
-
-<div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12, gridColumn: "1 / span 2" }}>
-  <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Total Due</div>
-  <div style={{ fontSize: 18, fontWeight: 950 }}>{formatUSD(totalCents)}</div>
-
-  <div style={{ marginTop: 8, color: "#64748b", fontSize: 12, fontWeight: 700, lineHeight: 1.45 }}>
-    Credit card payments include a 3% processing fee. Debit card payments have no processing fee.
-  </div>
-</div>
-                </div>
-              </div>
+              <PlayerPlanSummary
+                profileId={profile.id}
+                currentPlan={planTier}
+                cadence={cadence}
+                currentTotal={totalCents}
+                activeDiscount={activeApp?.discountCode ? {
+                  code: activeApp.discountCode.code,
+                  type: String(activeApp.discountCode.type),
+                  value: Number(activeApp.discountCode.value),
+                  endsAt: activeApp.endsAt?.toISOString() ?? null,
+                } : null}
+              />
 
               {profileIdStr && canSetPlan ? (
                 <div style={{ marginTop: 14 }}>
@@ -440,25 +381,6 @@ return (
                   />
                 </div>
               ) : null}
-
-              <div style={{ marginTop: 14 }}>
-                <BillingDiscountCodeRedeem
-                  targetType="PLAYER"
-                  targetId={profileIdStr ?? ""} // ✅ always string
-                  planTier={String(planTier)}
-                  cadence={cadence}
-                  current={
-                    activeApp?.discountCode
-                      ? {
-                          code: activeApp.discountCode.code,
-                          type: String(activeApp.discountCode.type),
-                          value: Number(activeApp.discountCode.value),
-                          endsAt: activeApp.endsAt ? activeApp.endsAt.toISOString() : null,
-                        }
-                      : null
-                  }
-                />
-              </div>
 
               <div style={{ marginTop: 14 }}>
                 <PlayerBillingInvoices invoices={invoices} />
