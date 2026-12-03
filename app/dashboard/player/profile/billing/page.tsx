@@ -358,16 +358,7 @@ return (
                 />
               ) : (
                 <>
-              <div
-                style={{
-                  marginTop: 14,
-                  border: "1px solid #e5e7eb",
-                  borderRadius: 14,
-                  padding: 14,
-                  background: "#fff",
-                }}
-              >
-                <PlayerPlanSummary
+              <PlayerPlanSummary
                 profileId={profile.id}
                 currentPlan={planTier}
                 cadence={cadence}
