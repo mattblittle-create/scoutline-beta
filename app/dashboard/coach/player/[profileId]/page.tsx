@@ -24,6 +24,7 @@ type ProfileSummary = {
   ownerTeamId: string | null;
   hasActiveTeamBilling: boolean;
   hasActivePlayerBilling: boolean;
+  canUseCoachChat: boolean;
 };
 
 type UserSummary =
@@ -815,7 +816,7 @@ if (conversationId) {
 
           {/* Right */}
           <div style={{ display: "grid", gap: 14 }}>
-            <div style={card}>
+            {profile.canUseCoachChat && <div style={card}>
               <div style={rowBetween}>
                 <div style={sectionTitle}>Message Player</div>
                 <div style={helperTiny}>Coach-initiated first contact through ScoutLine Chat.</div>
@@ -848,7 +849,7 @@ if (conversationId) {
                 {chatError ? <div style={tinyErrorText}>{chatError}</div> : null}
                 {chatOkMsg ? <div style={{ ...tinyMutedText, color: "#047857", fontWeight: 900 }}>{chatOkMsg}</div> : null}
               </div>
-            </div>
+            </div>}
 
             <div style={card}>
               <div style={rowBetween}>

@@ -2,6 +2,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { getTeamAdminPlayerAccess } from "@/lib/team/getTeamAdminPlayerAccess";
+import { canEmailCollegeCoaches, normalizePlanTier } from "@/app/lib/visibility";
 
 function cleanString(value: unknown) {
   return String(value ?? "").trim();
@@ -22,6 +25,9 @@ function escapeHtml(value: string) {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ ok: false, error: "Sign in to share a player profile." }, { status: 401 });
+
     const body = await req.json().catch(() => null);
 
     const slug = cleanString(body?.slug);
@@ -50,6 +56,9 @@ let profile:
       id: string;
       email: string;
       data: any;
+      userId: string | null;
+      playerPlanTier: string;
+      hasActiveTeamBilling: boolean;
     }
   | null = null;
 
@@ -60,6 +69,9 @@ if (playerProfileId) {
       id: true,
       email: true,
       data: true,
+      userId: true,
+      playerPlanTier: true,
+      hasActiveTeamBilling: true,
     },
   });
 }
@@ -76,6 +88,9 @@ if (!profile && slug) {
       id: true,
       email: true,
       data: true,
+      userId: true,
+      playerPlanTier: true,
+      hasActiveTeamBilling: true,
     },
   });
 }
@@ -92,6 +107,9 @@ if (!profile && slug) {
       id: true,
       email: true,
       data: true,
+      userId: true,
+      playerPlanTier: true,
+      hasActiveTeamBilling: true,
     },
   });
 }
@@ -108,17 +126,29 @@ if (!profile && slug) {
       id: true,
       email: true,
       data: true,
+      userId: true,
+      playerPlanTier: true,
+      hasActiveTeamBilling: true,
     },
   });
 }
 
 const bodyPlayer = body?.player || {};
 
-if (!profile && !bodyPlayer) {
+if (!profile) {
   return NextResponse.json(
     { ok: false, error: "Player profile not found." },
     { status: 404 }
   );
+}
+
+const isOwner = profile.userId === user.id || (!profile.userId && profile.email === user.email);
+if (!isOwner && !(await getTeamAdminPlayerAccess(profile.id)).ok) {
+  return NextResponse.json({ ok: false, error: "You cannot share this player profile." }, { status: 403 });
+}
+
+if (!canEmailCollegeCoaches(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier))) {
+  return NextResponse.json({ ok: false, error: "Emailing college coaches requires Walk-On, All-American, or Teams." }, { status: 403 });
 }
 
 const data = (profile?.data || {}) as any;

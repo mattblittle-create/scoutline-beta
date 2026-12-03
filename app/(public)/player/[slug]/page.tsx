@@ -17,6 +17,7 @@ import CoachViewerTools from "./CoachViewerTools";
 import { toPublicMedia } from "@/app/lib/publicMedia";
 import {
   normalizePlanTier,
+  canEmailCollegeCoaches,
   normalizeActivityStatus,
   canViewSection,
   canViewCoreField,
@@ -205,6 +206,7 @@ export default function PublicPlayerPage({ params }: { params: { slug: string } 
   // ---------------- Viewer / coach tools detection ----------------
   const [isCoachViewer, setIsCoachViewer] = React.useState(false);
   const [viewerRole, setViewerRole] = React.useState<string | null>(null);
+  const [viewerSlug, setViewerSlug] = React.useState<string | null>(null);
   const [playerUserId, setPlayerUserId] = React.useState<string | null>(null);
   const [messageRecruitSending, setMessageRecruitSending] = React.useState(false);
 
@@ -265,6 +267,7 @@ const showGuestCoachBanner = isGuestCoachMode && !guestBannerDismissed;
 
         if (!cancelled) {
           setViewerRole(role || null);
+          setViewerSlug(meJson?.user?.slug ?? null);
         }
 
         if (!cancelled) {
@@ -701,6 +704,7 @@ React.useEffect(() => {
   const showCoachesRefs = canViewSection(ctx, "COACHES_REFERENCES");
 
   const showChat = canViewSection(ctx, "CHAT");
+  const canShareByEmail = Boolean(viewerSlug && viewerSlug.toLowerCase() === String(slug).toLowerCase() && canEmailCollegeCoaches(plan));
   const showContactEmail = canViewCoreField(ctx, "email");
   const showContactPhone = canViewCoreField(ctx, "phone");
 
@@ -1436,7 +1440,7 @@ const res = await fetch("/api/player/share-profile", {
                 chatUrl={showChat ? connectChatUrl : null}
               />
 
-             {!isCoachRole ? (
+             {canShareByEmail ? (
   <button
     type="button"
     onClick={() => {
@@ -1473,7 +1477,7 @@ const res = await fetch("/api/player/share-profile", {
   </button>
 ) : null}
 
-              {canMessageRecruit ? (
+              {canMessageRecruit && showChat ? (
                 <button
                   type="button"
                   onClick={handleMessageRecruit}
@@ -1510,7 +1514,7 @@ const res = await fetch("/api/player/share-profile", {
         </div>
       </section>
 
-{!isCoachRole && showShareProfile ? (
+{canShareByEmail && showShareProfile ? (
   <section style={{ ...card, marginTop: 10, marginBottom: 12 }}>
     <h2 style={h2}>Share Profile</h2>
 

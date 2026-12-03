@@ -336,6 +336,7 @@ function getStatusRank(status?: string) {
   const [regionFilter, setRegionFilter] = useState("ALL");
   const [stateFilter, setStateFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("PRIORITY");
+  const [canEmailCoaches, setCanEmailCoaches] = useState(false);
 
   async function loadSavedPrograms() {
     try {
@@ -359,6 +360,7 @@ const res = await fetch(apiUrl, {
       }
 
       setSaved(data.saved || []);
+      setCanEmailCoaches(data.canEmailCoaches === true);
     } catch (err) {
       console.error("TARGET_PROGRAMS_PAGE_LOAD_ERROR", err);
       setError("Could not load Target Programs.");
@@ -1122,7 +1124,7 @@ const expanded = isProgramExpanded(college.id);
   </a>
 ) : null}
 
-{primaryCoach?.email ? (
+{canEmailCoaches && (primaryCoach?.email ? (
   <a
     href={buildMailtoUrl({
       email: primaryCoach.email,
@@ -1148,7 +1150,7 @@ const expanded = isProgramExpanded(college.id);
   >
     Coach Email Not Available
   </span>
-)}
+))}
 
 {primaryCoach?.phone ? (
   <a href={`tel:${primaryCoach.phone.replace(/\D/g, "")}`} style={secondaryButtonStyle}>

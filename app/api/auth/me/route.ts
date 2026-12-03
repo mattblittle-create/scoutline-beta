@@ -21,6 +21,7 @@ export async function GET() {
       id: true,
       email: true,
       name: true,
+      slug: true,
       role: true,
       collegeId: true,
       Player: {
@@ -47,6 +48,7 @@ export async function GET() {
       id: user.id,
       email: user.email,
       name: user.name ?? null,
+      slug: user.slug,
       role: user.role ?? null,
       collegeId: user.collegeId ?? null,
       planTier:

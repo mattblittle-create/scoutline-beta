@@ -6,6 +6,7 @@ import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/navigation";
 import SupportButton from "@/app/components/SupportButton";
+import { canUseCoachChat, normalizePlanTier } from "@/app/lib/visibility";
 
 type DashboardCardProps = {
   title: string;
@@ -198,6 +199,7 @@ export default function PlayerDashboardPage() {
   const [notificationsLoading, setNotificationsLoading] = React.useState(false);
   const [showNotifications, setShowNotifications] = React.useState(false);
   const [showChat, setShowChat] = React.useState(false);
+  const [chatAllowed, setChatAllowed] = React.useState(false);
   const [selectedChatId, setSelectedChatId] = React.useState<string>("");
   const [chatConversations, setChatConversations] = React.useState<ApiChatConversation[]>([]);
   const [chatMessages, setChatMessages] = React.useState<ApiChatMessage[]>([]);
@@ -299,6 +301,10 @@ function formatViewedAgo(isoDate: string) {
       try {
         const meRes = await fetch("/api/auth/me", { cache: "no-store" });
         const meJson = await meRes.json().catch(() => null);
+        if (!cancelled) {
+          const { planTier, hasActiveTeamBilling } = meJson?.user ?? {};
+          setChatAllowed(canUseCoachChat(normalizePlanTier(hasActiveTeamBilling ? "TEAM" : planTier)));
+        }
 
         const email = String(
           meJson?.user?.email ??
@@ -540,6 +546,7 @@ setSelectedChatId((prev) => {
       }
     }
 
+    if (!chatAllowed) return;
     loadChatConversations();
     intervalId = setInterval(() => {
       loadChatConversations(true);
@@ -549,7 +556,7 @@ setSelectedChatId((prev) => {
       cancelled = true;
       if (intervalId) clearInterval(intervalId);
     };
-  }, []);
+  }, [chatAllowed]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -1038,7 +1045,7 @@ const unreadChatCount = chatConversations.reduce(
             )}
           </div>
 
-          <button
+          {chatAllowed && <button
             type="button"
             title="ScoutLine Chat"
             onClick={() => setShowChat(true)}
@@ -1077,7 +1084,7 @@ const unreadChatCount = chatConversations.reduce(
                 {unreadChatCount}
               </span>
             ) : null}
-          </button>
+          </button>}
         </div>
       </section>
 
@@ -1458,7 +1465,7 @@ const unreadChatCount = chatConversations.reduce(
         </div>
       </section>
 
-            {showChat && (
+            {chatAllowed && showChat && (
         <div
           style={{
             position: "fixed",

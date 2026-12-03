@@ -1,6 +1,7 @@
 import { recruitingProfileVisibilityWhere } from "@/lib/recruitingProfileVisibility";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { notifyPlayerProfileView } from "@/lib/playerRecruitingAlerts";
+import { canUseCoachChat, normalizePlanTier } from "@/app/lib/visibility";
 // app/api/coach/player/[profileId]/route.ts
 
 import { NextResponse } from "next/server";
@@ -65,6 +66,7 @@ export async function GET(_req: Request, ctx: RouteContext) {
         ownerTeamId: profile.ownerTeamId,
         hasActiveTeamBilling: profile.hasActiveTeamBilling,
         hasActivePlayerBilling: profile.hasActivePlayerBilling,
+        canUseCoachChat: canUseCoachChat(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier)),
       },
       user: u
         ? {

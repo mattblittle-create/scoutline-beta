@@ -7,6 +7,8 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { scoreCollegeFit } from "@/app/lib/truth-fit/scoreCollegeFit";
 import { getBestMetricBenchmarks } from "@/app/lib/truth-fit/getBestMetricBenchmarks";
+import { canEmailCollegeCoaches, normalizePlanTier } from "@/app/lib/visibility";
+import { getTeamAdminPlayerAccess } from "@/lib/team/getTeamAdminPlayerAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -81,14 +83,7 @@ async function getCurrentPlayerProfile(
   req?.nextUrl?.searchParams?.get("playerProfileId") || "";
 
 if (requestedPlayerProfileId) {
-  const profile = await prisma.playerProfile.findUnique({
-    where: { id: requestedPlayerProfileId },
-    select: {
-      id: true,
-      email: true,
-      data: true,
-    },
-  });
+  const { playerProfile: profile } = await getTeamAdminPlayerAccess(requestedPlayerProfileId);
 
   if (!profile) return null;
 
@@ -105,6 +100,7 @@ if (requestedPlayerProfileId) {
 
   return {
     id: profile.id,
+    canEmailCoaches: canEmailCollegeCoaches(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier)),
     player: {
       gpa: asNumber(normalized?.gpa),
       gradYear: asNumber(normalized?.gradYear),
@@ -144,6 +140,8 @@ const userId = (await getRealUser())?.id || "";
           id: true,
           email: true,
           data: true,
+          playerPlanTier: true,
+          hasActiveTeamBilling: true,
         },
       },
     },
@@ -159,6 +157,8 @@ const userId = (await getRealUser())?.id || "";
         id: true,
         email: true,
         data: true,
+        playerPlanTier: true,
+        hasActiveTeamBilling: true,
       },
     }));
 
@@ -176,6 +176,7 @@ const userId = (await getRealUser())?.id || "";
 
   return {
     id: profile.id,
+    canEmailCoaches: canEmailCollegeCoaches(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier)),
     player: {
       gpa: asNumber(user.Player?.gpa) ?? asNumber(normalized?.gpa),
       gradYear:
@@ -267,12 +268,16 @@ export async function GET(req: NextRequest) {
 
         return {
           ...item,
+          college: profile.canEmailCoaches ? item.college : {
+            ...item.college,
+            baseballProgram: { ...baseball, coaches: baseball.coaches.map((coach) => ({ ...coach, email: null })) },
+          },
           truthFit,
         };
       })
     );
 
-    return NextResponse.json({ ok: true, saved });
+    return NextResponse.json({ ok: true, saved, canEmailCoaches: profile.canEmailCoaches });
   } catch (err) {
     console.error("TARGET_PROGRAMS_GET_ERROR", err);
     return NextResponse.json(

@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { coachChatEligibleConversation } from "@/lib/coachChatAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,6 +77,7 @@ export async function GET() {
       where: {
         userId: user.id,
         archivedAt: null,
+        conversation: coachChatEligibleConversation,
       },
       include: {
         conversation: {

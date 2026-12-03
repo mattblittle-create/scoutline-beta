@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { coachChatEligiblePlayer } from "@/lib/coachChatAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -147,6 +148,16 @@ export async function POST(req: Request) {
     if (!canInitiateCoachFirst) {
       return NextResponse.json<Err>(
         { ok: false, error: "Only coaches can initiate ScoutLine chat conversations." },
+        { status: 403 }
+      );
+    }
+
+    if (otherParticipantRole === "PLAYER" && !(await prisma.user.findFirst({
+      where: { id: otherUserId, ...coachChatEligiblePlayer },
+      select: { id: true },
+    }))) {
+      return NextResponse.json<Err>(
+        { ok: false, error: "Player chat requires All-American or Teams." },
         { status: 403 }
       );
     }
