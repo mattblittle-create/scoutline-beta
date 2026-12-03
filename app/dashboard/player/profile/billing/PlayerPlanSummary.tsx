@@ -49,7 +49,7 @@ export default function PlayerPlanSummary({ profileId, currentPlan, cadence, cur
           <div style={{ ...box, gridColumn: "1 / -1" }} aria-live="polite">
             Total Due{changed ? " (plan estimate)" : ""}<br /><strong>{money.format(total / 100)}</strong>
             <p>Credit card payments include a 3% processing fee. Debit card payments have no processing fee.</p>
-            {changed && <p>Plan comparison only. Selecting a plan keeps your current subscription in place.</p>}
+            {changed && <p>Price preview. Your current plan remains active.</p>}
           </div>
         </div>
       </section>
