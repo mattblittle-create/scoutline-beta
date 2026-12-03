@@ -678,6 +678,7 @@ if (!requestedEmail) {
 }
 
 const currentUser = await getCurrentUser().catch(() => null);
+if (!currentUser?.id) return NextResponse.json({ ok: false, error: "Sign in to edit your player profile." }, { status: 401 });
 const currentUserId = String((currentUser as any)?.id || "").trim() || null;
 const currentUserEmail = String((currentUser as any)?.email || "").trim().toLowerCase() || null;
 
@@ -1291,7 +1292,7 @@ const existing = await prisma.playerProfile.findFirst({
       })(),
 
       // --- Coaches / References (Tab 7) (delete-safe) ---
-      coaches: hasOwn(body, "coaches")
+      coaches: canUsePaidProfileFeatures && hasOwn(body, "coaches")
         ? (Array.isArray(body.coaches)
             ? body.coaches
                 .map((c: any) => {
