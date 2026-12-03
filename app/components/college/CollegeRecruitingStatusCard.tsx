@@ -36,6 +36,7 @@ export default function CollegeRecruitingStatusCard({
 }: Props) {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [canSaveSchools, setCanSaveSchools] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [status, setStatus] = useState("SAVED");
   const [priority, setPriority] = useState("");
@@ -73,6 +74,7 @@ export default function CollegeRecruitingStatusCard({
         const savedData = await savedRes.json().catch(() => null);
 
         if (!cancelled && savedRes.ok && savedData?.ok) {
+          setCanSaveSchools(true);
           const match = (savedData.saved || []).find(
             (item: any) => item?.collegeId === collegeId
           );
@@ -227,6 +229,8 @@ export default function CollegeRecruitingStatusCard({
       </section>
     );
   }
+
+  if (!canSaveSchools) return null;
 
   return (
     <section style={cardStyle}>

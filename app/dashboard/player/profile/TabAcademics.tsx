@@ -33,6 +33,8 @@ export type AcademicsHandle = {
 type Props = {
   readOnlyTeamAdmin?: boolean;
   canEditTestScores: boolean;
+  canUploadTranscripts: boolean;
+  playerProfileId: string | null;
 
   // values
   gradYear: string;
@@ -230,6 +232,8 @@ const TabAcademics = React.forwardRef<AcademicsHandle, Props>(function TabAcadem
     uploadEndpoint,
         readOnlyTeamAdmin = false,
         canEditTestScores,
+        canUploadTranscripts,
+        playerProfileId,
       } = props;
 
   const academicsLocked = readOnlyTeamAdmin;
@@ -400,6 +404,7 @@ const academicAreaMatches = React.useMemo(
     fd.append("file", file);
     fd.append("folder", "academic");
     fd.append("userSlug", slug);
+    if (playerProfileId) fd.append("playerProfileId", playerProfileId);
 
     const res = await fetch(effectiveEndpoint, {
       method: "POST",
@@ -512,7 +517,7 @@ const academicAreaMatches = React.useMemo(
       </div>
 
       {/* GPA / Out of… / SAT / ACT */}
-      <div
+      {canEditTestScores && <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))",
@@ -546,7 +551,7 @@ const academicAreaMatches = React.useMemo(
           </select>
         </label>
 
-        {canEditTestScores && <label style={labelStyle}>
+        <label style={labelStyle}>
           <span style={labelText}>SAT Score</span>
           <input
             inputMode="numeric"
@@ -556,9 +561,9 @@ const academicAreaMatches = React.useMemo(
             placeholder="1300"
             style={inputStyle}
           />
-        </label>}
+        </label>
 
-        {canEditTestScores && <label style={labelStyle}>
+        <label style={labelStyle}>
           <span style={labelText}>ACT Score</span>
           <input
             inputMode="numeric"
@@ -568,8 +573,8 @@ const academicAreaMatches = React.useMemo(
             placeholder="28"
             style={inputStyle}
           />
-        </label>}
-      </div>
+        </label>
+      </div>}
 
       {/* Uploads row: single Report Card / Transcripts slot */}
       <div
@@ -582,8 +587,8 @@ const academicAreaMatches = React.useMemo(
         }}
       >
         {/* Single-slot: Report Card / Transcripts */}
-        <label style={labelStyle}>
-          <span style={labelText}>Upload Report Card / Transcripts</span>
+        {canUploadTranscripts && <label style={labelStyle}>
+          <span style={labelText}>Upload Transcripts</span>
 
           {/* Row: input + current file on the same line */}
           <div
@@ -708,7 +713,7 @@ const academicAreaMatches = React.useMemo(
           >
             PDF, Word, or Excel • Only one file allowed here.
           </span>
-        </label>
+        </label>}
 
         <label style={labelStyle}>
           <span style={labelText}>High School Website</span>

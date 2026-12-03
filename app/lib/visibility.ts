@@ -44,6 +44,12 @@ const isWalkOnPlus = (plan: PlanTier) => plan === "WALK_ON" || isAAOrTeams(plan)
 
 export const canEmailCollegeCoaches = isWalkOnPlus;
 export const canUseCoachChat = isAAOrTeams;
+export const canUseAdvancedPlayerFeatures = isAAOrTeams;
+export const canUsePaidPlayerProfileFields = isWalkOnPlus;
+
+export function effectivePlayerPlan(profile: { playerPlanTier: string; hasActiveTeamBilling: boolean } | null | undefined): PlanTier {
+  return normalizePlanTier(profile?.hasActiveTeamBilling ? "TEAM" : profile?.playerPlanTier);
+}
 
 export function normalizePlanTier(plan?: string | null): PlanTier {
   const p = String(plan || "").trim().toLowerCase();

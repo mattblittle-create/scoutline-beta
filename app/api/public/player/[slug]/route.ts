@@ -518,6 +518,8 @@ return {
         : planToTier(player?.plan);
 
       const computedStatus = player?.publicEnabled === false ? "Inactive" : "Active";
+      const showPaidProfileFields = computedPlanTier !== "Redshirt";
+      const showTranscripts = computedPlanTier === "All-American" || computedPlanTier === "Teams";
 
       const data: PublicPayload & {
         debug?: any;
@@ -535,8 +537,8 @@ return {
           primaryPhotoUrl: user.photoUrl ?? null,
 
           gradYear: (atomic as any).gradYear ?? null,
-          gpa: (atomic as any).gpa ?? null,
-          gpaScale: (atomic as any).gpaScale ?? null,
+          gpa: showPaidProfileFields ? (atomic as any).gpa ?? null : null,
+          gpaScale: showPaidProfileFields ? (atomic as any).gpaScale ?? null : null,
           heightFt: (atomic as any).heightFt ?? null,
           heightIn: (atomic as any).heightIn ?? null,
           weightLb: (atomic as any).weightLb ?? null,
@@ -575,8 +577,8 @@ return {
           academics: {
             bio: (atomic as any).academicBio ?? ac.bio ?? null,
             gradYear: (atomic as any).gradYear ?? null,
-            gpa: (atomic as any).gpa ?? null,
-            gpaScale: (atomic as any).gpaScale ?? null,
+            gpa: showPaidProfileFields ? (atomic as any).gpa ?? null : null,
+            gpaScale: showPaidProfileFields ? (atomic as any).gpaScale ?? null : null,
             sat: computedPlanTier === "Redshirt" ? null : (atomic as any).sat ?? null,
             act: computedPlanTier === "Redshirt" ? null : (atomic as any).act ?? null,
             highSchool: (atomic as any).hsName ?? null,
@@ -587,9 +589,9 @@ return {
             areasOfStudy: majorsArray,
             areasOfStudyInput: majorsArray.join(", "),
 
-            transcripts: transcriptUrls.slice(0, 1),
-            reportCards: reportCardUrls.slice(0, 1),
-            otherAcademicDocs,
+            transcripts: showTranscripts ? transcriptUrls.slice(0, 1) : [],
+            reportCards: showTranscripts ? reportCardUrls.slice(0, 1) : [],
+            otherAcademicDocs: showTranscripts ? otherAcademicDocs : [],
           },
 
           athletics: {
@@ -597,7 +599,7 @@ return {
             eligibilityRegistered: !!(atomic as any).eligibilityRegistered,
             ncaaId: ncaaScan.value,
             naiaEcid: naiaScan.value,
-            teams,
+            teams: showPaidProfileFields ? teams : teams.map((team) => ({ ...team, scheduleUrl: null })),
           },
 
           videoSocial,

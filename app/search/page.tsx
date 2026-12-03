@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ACADEMIC_AREA_OPTIONS } from "@/app/lib/academics/academicAreas";
 import { getAcademicAreaMatches } from "@/app/lib/academics/getAcademicAreaMatches";
+import { canUseAdvancedPlayerFeatures, normalizePlanTier } from "@/app/lib/visibility";
 
 const TUITION_MAX = 100000;
 
@@ -416,6 +417,7 @@ const [error, setError] = useState("");
 
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [canSaveSchools, setCanSaveSchools] = useState(false);
 
 const hasAdvancedSearch =
   isLoggedIn &&
@@ -459,6 +461,7 @@ useEffect(() => {
 
       if (!cancelled) {
         setIsLoggedIn(res.ok && !!email);
+        setCanSaveSchools(res.ok && canUseAdvancedPlayerFeatures(normalizePlanTier(data?.user?.hasActiveTeamBilling ? "TEAM" : data?.user?.planTier)));
       }
     } catch {
       if (!cancelled) {
@@ -482,7 +485,7 @@ useEffect(() => {
   let cancelled = false;
 
   async function loadSavedPrograms() {
-    if (!isLoggedIn) {
+    if (!canSaveSchools) {
 setSavedCollegeIds([]);
 setSavedCollegeResults([]);
 setSavedCollegeStatuses({});
@@ -538,7 +541,7 @@ setSavedCollegePriorities({});
   return () => {
     cancelled = true;
   };
-}, [isLoggedIn]);
+}, [canSaveSchools]);
 
 useEffect(() => {
   let cancelled = false;
@@ -727,7 +730,7 @@ useEffect(() => {
 }, [availableConferences, divisions.length]);
 
 async function toggleSavedCollege(collegeId: string) {
-  if (!isLoggedIn) return;
+  if (!canSaveSchools) return;
 
   const isSaved = savedCollegeIds.includes(collegeId);
 
@@ -1029,7 +1032,7 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
     All Results
   </button>
 
-  {isLoggedIn && (
+  {canSaveSchools && (
     <button
       type="button"
       onClick={() => setShowSavedOnly(true)}
@@ -1096,7 +1099,7 @@ const remainingResults = Math.max(0, sortedResults.length - visibleResults.lengt
   {college.name}
 </Link>
 
-  {isLoggedIn ? (
+  {canSaveSchools ? (
     <button
       type="button"
       title="Click the star icon and save this school to your Target Programs list."

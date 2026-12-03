@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { prisma } from "@/lib/prisma";
+import { canUseAdvancedPlayerFeatures, effectivePlayerPlan } from "@/app/lib/visibility";
 import { scoreCollegeFit } from "@/app/lib/truth-fit/scoreCollegeFit";
 import { getBestMetricBenchmarks } from "@/app/lib/truth-fit/getBestMetricBenchmarks";
 import { getDistanceResult } from "@/lib/recommendations/distance";
@@ -47,6 +48,8 @@ async function getParentLinkedPlayerProfile({
               id: true,
               email: true,
               data: true,
+              playerPlanTier: true,
+              hasActiveTeamBilling: true,
               user: {
                 select: {
                   email: true,
@@ -87,6 +90,7 @@ async function getParentLinkedPlayerProfile({
 
   return {
     id: profile.id,
+    canEvaluate: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
     email: profile.email || profile.user?.email || null,
     player: {
       firstName: asString(normalized?.firstName),
@@ -165,6 +169,9 @@ export async function GET(
     }
 
     const searchParams = req.nextUrl.searchParams;
+    if (!profile.canEvaluate) {
+      return NextResponse.json({ ok: false, error: "Player Evaluation requires All-American or Teams." }, { status: 403 });
+    }
 
     const playerCoordinates = getCoordinatesForZip(profile.player.homeZip);
 

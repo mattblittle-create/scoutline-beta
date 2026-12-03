@@ -10,6 +10,7 @@ import { getDistanceResult } from "@/lib/recommendations/distance";
 import { calculateProgramCompleteness } from "@/app/lib/college/programCompleteness";
 import { getCoordinatesForZip } from "@/lib/recommendations/zipCoordinates";
 import { getTeamAdminPlayerAccess } from "@/lib/team/getTeamAdminPlayerAccess";
+import { canUseAdvancedPlayerFeatures, effectivePlayerPlan } from "@/app/lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,7 @@ async function getCurrentPlayerProfile(
 
     return {
       id: profile.id,
+      canEvaluate: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
       email: profile.email,
 
       player: {
@@ -186,6 +188,8 @@ async function getCurrentPlayerProfile(
           id: true,
           email: true,
           data: true,
+          playerPlanTier: true,
+          hasActiveTeamBilling: true,
         },
       },
     },
@@ -201,6 +205,8 @@ async function getCurrentPlayerProfile(
         id: true,
         email: true,
         data: true,
+        playerPlanTier: true,
+        hasActiveTeamBilling: true,
       },
     }));
 
@@ -219,6 +225,7 @@ async function getCurrentPlayerProfile(
 
   return {
     id: profile.id,
+    canEvaluate: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
     email: profile.email || user.email,
 
     player: {
@@ -296,6 +303,9 @@ export async function GET(req: NextRequest) {
     }
 
     const searchParams = req.nextUrl.searchParams;
+    if (!profile.canEvaluate) {
+      return NextResponse.json({ ok: false, error: "Player Evaluation requires All-American or Teams." }, { status: 403 });
+    }
 
     const playerCoordinates = getCoordinatesForZip(profile.player.homeZip);
 

@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { scoreCollegeFit } from "@/app/lib/truth-fit/scoreCollegeFit";
 import { getBestMetricBenchmarks } from "@/app/lib/truth-fit/getBestMetricBenchmarks";
-import { canEmailCollegeCoaches, normalizePlanTier } from "@/app/lib/visibility";
+import { canEmailCollegeCoaches, canUseAdvancedPlayerFeatures, effectivePlayerPlan } from "@/app/lib/visibility";
 import { getTeamAdminPlayerAccess } from "@/lib/team/getTeamAdminPlayerAccess";
 
 export const dynamic = "force-dynamic";
@@ -100,7 +100,8 @@ if (requestedPlayerProfileId) {
 
   return {
     id: profile.id,
-    canEmailCoaches: canEmailCollegeCoaches(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier)),
+    canEmailCoaches: canEmailCollegeCoaches(effectivePlayerPlan(profile)),
+    canUseTargetSchools: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
     player: {
       gpa: asNumber(normalized?.gpa),
       gradYear: asNumber(normalized?.gradYear),
@@ -176,7 +177,8 @@ const userId = (await getRealUser())?.id || "";
 
   return {
     id: profile.id,
-    canEmailCoaches: canEmailCollegeCoaches(normalizePlanTier(profile.hasActiveTeamBilling ? "TEAM" : profile.playerPlanTier)),
+    canEmailCoaches: canEmailCollegeCoaches(effectivePlayerPlan(profile)),
+    canUseTargetSchools: canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile)),
     player: {
       gpa: asNumber(user.Player?.gpa) ?? asNumber(normalized?.gpa),
       gradYear:
@@ -209,6 +211,9 @@ export async function GET(req: NextRequest) {
         { ok: false, error: "Not logged in or player profile not found." },
         { status: 401 }
       );
+    }
+    if (!profile.canUseTargetSchools) {
+      return NextResponse.json({ ok: false, error: "Target Schools List requires All-American or Teams." }, { status: 403 });
     }
 
     const savedRows = await prisma.collegeSavedSchool.findMany({
@@ -300,6 +305,9 @@ export async function POST(req: NextRequest) {
         { status: 401 }
       );
     }
+    if (!profile.canUseTargetSchools) {
+      return NextResponse.json({ ok: false, error: "Target Schools List requires All-American or Teams." }, { status: 403 });
+    }
 
     const body = await req.json();
     const { collegeId, priority } = body;
@@ -379,6 +387,9 @@ export async function PATCH(req: NextRequest) {
         { ok: false, error: "Not logged in or player profile not found." },
         { status: 401 }
       );
+    }
+    if (!profile.canUseTargetSchools) {
+      return NextResponse.json({ ok: false, error: "Target Schools List requires All-American or Teams." }, { status: 403 });
     }
 
     const body = await req.json();
@@ -487,6 +498,9 @@ export async function DELETE(req: NextRequest) {
         { ok: false, error: "Not logged in or player profile not found." },
         { status: 401 }
       );
+    }
+    if (!profile.canUseTargetSchools) {
+      return NextResponse.json({ ok: false, error: "Target Schools List requires All-American or Teams." }, { status: 403 });
     }
 
     const { collegeId } = await req.json();

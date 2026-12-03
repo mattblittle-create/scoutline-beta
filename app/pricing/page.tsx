@@ -80,13 +80,15 @@ const SECTIONS: FeatureSection[] = [
     rows: [
       { label: "School", key: "school", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       { label: "Graduation Year", key: "gradyear", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
-      { label: "GPA", key: "gpa", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
+      { label: "GPA", key: "gpa", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       { label: "SAT/ACT Scores", key: "tests", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       {
-        label: "Upload Documents (report cards, transcripts, etc.)",
+        label: "Upload Transcripts",
         key: "docs",
-        availability: { redshirt: true, walkon: true, allamerican: true, team: true },
+        availability: { redshirt: false, walkon: false, allamerican: true, team: true },
       },
+      { label: "College Search", key: "collegesearch", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
+      { label: "Target Schools List", key: "targetschools", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
     ],
   },
   {
@@ -95,7 +97,7 @@ const SECTIONS: FeatureSection[] = [
       { label: "Bats/Throws", key: "batsthrows", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       { label: "Position(s)", key: "positions", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       { label: "Team(s)", key: "teams", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
-      { label: "Team Schedule Links", key: "teamschedules", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
+      { label: "Schedule Link", key: "teamschedules", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       { label: "Manual Stat Data Input", key: "manualstats", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
       {
         label: "Upload Player Stats with GameChanger",
@@ -107,8 +109,9 @@ const SECTIONS: FeatureSection[] = [
       { label: "Public Metric Growth Charts", key: "growth", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
       { label: "Coach References", key: "coachrefs", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       { label: "Athlete Bio", key: "athletebio", availability: { redshirt: true, walkon: true, allamerican: true, team: true } },
+      { label: "Player Evaluation", key: "playerevaluation", availability: { redshirt: false, walkon: false, allamerican: true, team: true } },
       { label: "Team-Wide Analytics Dashboard", key: "teamdash", availability: { redshirt: false, walkon: false, allamerican: false, team: true } },
-      { label: "Roster Management", key: "roster", availability: { redshirt: false, walkon: false, allamerican: false, team: true } },
+      { label: "Team Roster Management", key: "roster", availability: { redshirt: false, walkon: false, allamerican: false, team: true } },
       {
         label: "Team Logo and Branded Team Profile",
         key: "teambranding",
@@ -122,9 +125,9 @@ const SECTIONS: FeatureSection[] = [
       { label: "Video Uploads", key: "videos", availability: { redshirt: "None", walkon: "Up to 3", allamerican: "Unlimited", team: "Unlimited" } },
       { label: "Social Media Connect", key: "social", availability: { redshirt: false, walkon: true, allamerican: true, team: true } },
       {
-        label: "Email College Coaches from Target Programs",
+        label: "Email College Coaches",
         key: "emailcc",
-        info: "Open an email draft when a coach email address is available.",
+        info: "Email your ScoutLine profile to a college coach.",
         availability: { redshirt: false, walkon: true, allamerican: true, team: true },
       },
       {

@@ -11,6 +11,7 @@ type Props = {
 export default function CollegeSaveStar({ collegeId }: Props) {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [canSaveSchools, setCanSaveSchools] = useState(false);
   const [savedCollegeIds, setSavedCollegeIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -46,6 +47,7 @@ export default function CollegeSaveStar({ collegeId }: Props) {
         const savedData = await savedRes.json().catch(() => null);
 
         if (!cancelled && savedRes.ok && savedData?.ok) {
+          setCanSaveSchools(true);
           const ids = (savedData.saved || [])
             .map((item: any) => item?.collegeId)
             .filter(Boolean);
@@ -97,7 +99,7 @@ export default function CollegeSaveStar({ collegeId }: Props) {
     }
   }
 
-  if (!authChecked || !isLoggedIn) return null;
+  if (!authChecked || !canSaveSchools) return null;
 
   return (
     <button

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { canUseAdvancedPlayerFeatures, effectivePlayerPlan } from "@/app/lib/visibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +45,26 @@ function safeSlug(v: string) {
 
 export async function POST(req: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ ok: false, error: "Sign in to upload a transcript." }, { status: 401 });
+
     const form = await req.formData();
+    const playerProfileId = String(form.get("playerProfileId") ?? "").trim();
+    const profile = await prisma.playerProfile.findFirst({
+      where: {
+        ...(playerProfileId ? { id: playerProfileId } : {}),
+        OR: [
+          { userId: user.id },
+          { userId: null, email: user.email },
+          ...(playerProfileId ? [{ parentLinks: { some: { parentProfile: { userId: user.id } } } }] : []),
+        ],
+      },
+      select: { playerPlanTier: true, hasActiveTeamBilling: true },
+    });
+    if (!canUseAdvancedPlayerFeatures(effectivePlayerPlan(profile))) {
+      return NextResponse.json({ ok: false, error: "Transcript uploads require All-American or Teams." }, { status: 403 });
+    }
+
     const file = form.get("file") as File | null;
     const userSlugRaw = String(form.get("userSlug") ?? "").trim();
     const folderRaw = String(form.get("folder") ?? "academic").trim().toLowerCase();

@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
+import { canUseAdvancedPlayerFeatures, canUsePaidPlayerProfileFields, effectivePlayerPlan } from "@/app/lib/visibility";
 
 type RouteProps = {
   params: {
@@ -61,6 +62,8 @@ export async function PATCH(req: NextRequest, { params }: RouteProps) {
             id: true,
             email: true,
             data: true,
+            playerPlanTier: true,
+            hasActiveTeamBilling: true,
           },
         },
       },
@@ -75,6 +78,25 @@ export async function PATCH(req: NextRequest, { params }: RouteProps) {
 
     const incoming = asRecord(await req.json().catch(() => ({})));
     const existing = asRecord(link.playerProfile.data);
+    const plan = effectivePlayerPlan(link.playerProfile);
+    if (!canUsePaidPlayerProfileFields(plan)) {
+      for (const key of ["gpa", "gpaScale", "sat", "act", "hsScheduleUrl", "hsSchedulePrivate", "travelTeamScheduleUrl", "travelTeamSchedulePrivate"]) {
+        delete incoming[key];
+      }
+      if (Array.isArray(incoming.otherTeams)) {
+        const previousTeams = Array.isArray(existing.otherTeams) ? existing.otherTeams : [];
+        incoming.otherTeams = incoming.otherTeams.map((value) => {
+          const team = asRecord(value);
+          const previous = previousTeams.map(asRecord).find((item) => item.name === team.name && item.city === team.city && item.state === team.state);
+          return { ...team, scheduleUrl: previous?.scheduleUrl ?? "" };
+        });
+      }
+    }
+    if (!canUseAdvancedPlayerFeatures(plan)) {
+      for (const key of ["transcriptUrl", "transcriptUrls", "transcripts", "reportCardUrl", "reportCardUrls", "reportCards", "otherAcademicDocs", "additionalDocs", "otherDocs", "academicDocs", "selectedDocuments"]) {
+        delete incoming[key];
+      }
+    }
 
     /**
      * Parent permission boundary:

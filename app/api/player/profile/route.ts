@@ -785,15 +785,20 @@ const existing = await prisma.playerProfile.findFirst({
     const state = safeTrim(body.state || "");
     const hometownZip = safeTrim(body.hometownZip || "");
     const zip = String(body.zip ?? body.hometownZip ?? "").replace(/\D/g, "").slice(0, 5);
-    const hsScheduleUrl = safeTrim(body.hsScheduleUrl || "");
-    const hsSchedulePrivate = !!body.hsSchedulePrivate;
+    const canUsePaidProfileFeatures = Boolean(existing?.hasActiveTeamBilling || (existing && existing.playerPlanTier !== "REDSHIRT"));
+    const canUploadTranscripts = Boolean(existing?.hasActiveTeamBilling || existing?.playerPlanTier === "ALL_AMERICAN" || existing?.playerPlanTier === "TEAM");
+    const hsScheduleUrl = safeTrim(canUsePaidProfileFeatures ? body.hsScheduleUrl : existingData.hsScheduleUrl);
+    const hsSchedulePrivate = !!(canUsePaidProfileFeatures ? body.hsSchedulePrivate : existingData.hsSchedulePrivate);
     const hsWebsiteUrl = safeTrim(body.hsWebsiteUrl || "");                      // ✅ NEW
 
-    const gpa = numOrNull(body.gpa);
-    const gpaScale = safeTrim(body.gpaScale || "");
-    const canUsePaidProfileFeatures = Boolean(existing?.hasActiveTeamBilling || (existing && existing.playerPlanTier !== "REDSHIRT"));
-    const sat = numOrNull(canUsePaidProfileFeatures && hasOwn(body, "sat") ? body.sat : existingData.sat);
-    const act = numOrNull(canUsePaidProfileFeatures && hasOwn(body, "act") ? body.act : existingData.act);
+    const gradeValue = (key: "gpa" | "sat" | "act") => {
+      const value = canUsePaidProfileFeatures && hasOwn(body, key) ? body[key] : existingData[key];
+      return value == null || (typeof value === "string" && !value.trim()) ? null : numOrNull(value);
+    };
+    const gpa = gradeValue("gpa");
+    const gpaScale = safeTrim(canUsePaidProfileFeatures ? body.gpaScale : existingData.gpaScale);
+    const sat = gradeValue("sat");
+    const act = gradeValue("act");
 
     const academicBio = safeTrim(body.academicBio || "");
     const academicBioPrivate = !!body.academicBioPrivate;
@@ -807,8 +812,8 @@ const existing = await prisma.playerProfile.findFirst({
     const travelTeamName = safeTrim(body.travelTeamName || "");
     const travelTeamCity = safeTrim(body.travelTeamCity || "");
     const travelTeamState = safeTrim(body.travelTeamState || "");
-    const travelTeamScheduleUrl = safeTrim(body.travelTeamScheduleUrl || "");
-    const travelTeamSchedulePrivate = !!body.travelTeamSchedulePrivate;
+    const travelTeamScheduleUrl = safeTrim(canUsePaidProfileFeatures ? body.travelTeamScheduleUrl : existingData.travelTeamScheduleUrl);
+    const travelTeamSchedulePrivate = !!(canUsePaidProfileFeatures ? body.travelTeamSchedulePrivate : existingData.travelTeamSchedulePrivate);
     const travelTeamWebsiteUrl = safeTrim(body.travelTeamWebsiteUrl || "");      // ✅ NEW
 
     type OtherTeam = {
@@ -819,12 +824,15 @@ const existing = await prisma.playerProfile.findFirst({
       websiteUrl: string;
     };
 
+    const previousOtherTeams: OtherTeam[] = Array.isArray(existingData.otherTeams) ? existingData.otherTeams : [];
     const otherTeams = Array.isArray(body.otherTeams)
       ? body.otherTeams.map((t: any) => ({
           name: t?.name ? String(t.name).trim() : "",
           city: t?.city ? String(t.city).trim() : "",
           state: t?.state ? String(t.state).trim().toUpperCase().slice(0, 2) : "",
-          scheduleUrl: t?.scheduleUrl ? String(t.scheduleUrl).trim() : "",
+          scheduleUrl: canUsePaidProfileFeatures
+            ? safeTrim(t?.scheduleUrl) ?? ""
+            : safeTrim(previousOtherTeams.find((team) => team && team.name === (safeTrim(t?.name) ?? "") && team.city === (safeTrim(t?.city) ?? "") && team.state === (safeTrim(t?.state) ?? "").toUpperCase().slice(0, 2))?.scheduleUrl) ?? "",
           websiteUrl: t?.websiteUrl ? String(t.websiteUrl).trim() : "", // ✅ website saved
         }))
       : [];
@@ -904,7 +912,7 @@ const existing = await prisma.playerProfile.findFirst({
     // If the client INCLUDED the field (even as empty), we respect it (this is how deletes persist).
     // Only fall back to existing when the field was OMITTED entirely.
     const transcriptUrls: string[] =
-      transcriptKeyPresent
+      canUploadTranscripts && transcriptKeyPresent
         ? (strictTranscriptArr.length > 0
             ? strictTranscriptArr
             : looseTranscriptArr.length > 0
@@ -919,7 +927,7 @@ const existing = await prisma.playerProfile.findFirst({
         : [];
 
     const reportCardUrls: string[] =
-      reportKeyPresent
+      canUploadTranscripts && reportKeyPresent
         ? (strictReportArr.length > 0
             ? strictReportArr
             : looseReportArr.length > 0
@@ -934,7 +942,7 @@ const existing = await prisma.playerProfile.findFirst({
         : [];
 
     const otherAcademicDocs: { url: string; label?: string | null }[] =
-      otherDocsKeyPresent
+      canUploadTranscripts && otherDocsKeyPresent
         ? [...strictOtherDocs, ...looseOtherDocs, ...topLevelAdditionalDocs]
         : Array.isArray(existingData.otherAcademicDocs)
         ? existingData.otherAcademicDocs

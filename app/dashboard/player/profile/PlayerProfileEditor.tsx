@@ -529,6 +529,7 @@ const [naiaEcid, setNaiaEcid] = React.useState<string>("");
   // Plan & Stats seasons
   const [planTier, setPlanTier] =
     useState<"Redshirt" | "Walk-On" | "All-American" | "Teams" | "">("");
+  const [playerProfileId, setPlayerProfileId] = useState<string | null>(null);
 
   // NEW: Player Bio (Athletics)
   const [playerBio, setPlayerBio] = useState<string>("");
@@ -1345,6 +1346,7 @@ useEffect(() => {
         const u = json.user || {};
         const norm = json.normalized || {};
         const src: any = norm || {};
+        setPlayerProfileId(json.playerProfileId ?? null);
 
         // slug / photo come primarily from the User row, but fall back to normalized if present
         setPublicSlug(u.slug ?? src.slug ?? null);
@@ -2507,6 +2509,8 @@ return (
         {activeTab === "Academics" && (
           <TabAcademics
           canEditTestScores={statsPublic}
+          canUploadTranscripts={planTier === "All-American" || planTier === "Teams"}
+          playerProfileId={playerProfileId}
           readOnlyTeamAdmin={isTeamAdminMode}
           userSlug={uploadSlug}                 // ✅ NEW: gives uploads a stable per-user folder
           uploadEndpoint="/api/upload/academic"
@@ -2575,6 +2579,7 @@ return (
         {/* ---- Tab: Athletics ---- */}
         {activeTab === "Athletics" && (
           <TabAthletics
+          canEditScheduleLinks={statsPublic}
           readOnlyTeamAdmin={isTeamAdminMode}
             // values
             eligibilityRegistered={eligibilityRegistered}

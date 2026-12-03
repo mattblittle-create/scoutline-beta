@@ -55,6 +55,7 @@ export type AthleticsHandle = { getPayload: () => AthleticsPayload };
 /** ---------- Props ---------- */
 type Props = {
   readOnlyTeamAdmin?: boolean;
+  canEditScheduleLinks: boolean;
 
   // values
   eligibilityRegistered: boolean;
@@ -210,6 +211,7 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
     commitmentReadOnly = false,
     playerBioReadOnly = false,
     readOnlyTeamAdmin = false,
+    canEditScheduleLinks,
 
     // handlers
     setEligibilityRegistered,
@@ -310,7 +312,7 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
           hsState,
           hsScheduleUrl,
           // 🔁 WEBSITE FALLBACK: if website is blank, mirror the schedule URL
-          hsWebsiteUrl: hsWebsiteClean || hsScheduleClean,
+          hsWebsiteUrl: hsWebsiteClean || (canEditScheduleLinks ? hsScheduleClean : ""),
           hsSchedulePrivate,
 
           travelTeamName,
@@ -318,7 +320,7 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
           travelTeamState,
           travelTeamScheduleUrl,
           // 🔁 WEBSITE FALLBACK: same for travel team
-          travelTeamWebsiteUrl: travelWebsiteClean || travelScheduleClean,
+          travelTeamWebsiteUrl: travelWebsiteClean || (canEditScheduleLinks ? travelScheduleClean : ""),
           travelTeamSchedulePrivate,
 
           otherTeams,
@@ -344,6 +346,7 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
       hsName,
       hsCity,
       hsState,
+      canEditScheduleLinks,
       hsScheduleUrl,
       hsWebsiteUrl,
       hsSchedulePrivate,
@@ -759,7 +762,7 @@ const TabAthletics = React.forwardRef<AthleticsHandle, Props>(function TabAthlet
       </div>
 
       {/* HS Game Schedule Link */}
-      <div style={{ marginTop: 12 }}>
+      {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
         <label style={labelStyle}>
           <span style={labelText}>HS Game Schedule Link</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -834,7 +837,7 @@ opacity: athleticsLocked ? 0.6 : 1,
             </div>
           )}
         </label>
-      </div>
+      </div>}
 
       {/* HS Team Website */}
       <div style={{ marginTop: 12 }}>
@@ -962,7 +965,7 @@ opacity: athleticsLocked ? 0.6 : 1,
       </div>
 
       {/* Travel Team schedule link + Private */}
-      <div style={{ marginTop: 12 }}>
+      {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
         <label style={labelStyle}>
           <span style={labelText}>Travel Team Game Schedule Link</span>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -1037,7 +1040,7 @@ opacity: athleticsLocked ? 0.6 : 1,
             </div>
           )}
         </label>
-      </div>
+      </div>}
 
       {/* Travel Team Website */}
       <div style={{ marginTop: 12 }}>
@@ -1225,7 +1228,7 @@ opacity: athleticsLocked ? 0.6 : 1,
                   </label>
                 </div>
 
-                <div style={{ marginTop: 12 }}>
+                {canEditScheduleLinks && <div style={{ marginTop: 12 }}>
                   <label style={labelStyle}>
                     <span style={labelText}>Other Team Game Schedule Link</span>
                     <input
@@ -1299,7 +1302,7 @@ opacity: athleticsLocked ? 0.6 : 1,
                       </div>
                     )}
                   </label>
-                </div>
+                </div>}
 
                 <div style={{ marginTop: 12 }}>
                   <label style={labelStyle}>

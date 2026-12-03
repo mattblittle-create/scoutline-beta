@@ -6,7 +6,7 @@ import Link from "next/link";
 import React from "react";
 import { useRouter } from "next/navigation";
 import SupportButton from "@/app/components/SupportButton";
-import { canUseCoachChat, normalizePlanTier } from "@/app/lib/visibility";
+import { canUseAdvancedPlayerFeatures, canUseCoachChat, normalizePlanTier } from "@/app/lib/visibility";
 
 type DashboardCardProps = {
   title: string;
@@ -199,7 +199,9 @@ export default function PlayerDashboardPage() {
   const [notificationsLoading, setNotificationsLoading] = React.useState(false);
   const [showNotifications, setShowNotifications] = React.useState(false);
   const [showChat, setShowChat] = React.useState(false);
-  const [chatAllowed, setChatAllowed] = React.useState(false);
+  const [plan, setPlan] = React.useState(() => normalizePlanTier(null));
+  const chatAllowed = canUseCoachChat(plan);
+  const advancedAllowed = canUseAdvancedPlayerFeatures(plan);
   const [selectedChatId, setSelectedChatId] = React.useState<string>("");
   const [chatConversations, setChatConversations] = React.useState<ApiChatConversation[]>([]);
   const [chatMessages, setChatMessages] = React.useState<ApiChatMessage[]>([]);
@@ -303,7 +305,7 @@ function formatViewedAgo(isoDate: string) {
         const meJson = await meRes.json().catch(() => null);
         if (!cancelled) {
           const { planTier, hasActiveTeamBilling } = meJson?.user ?? {};
-          setChatAllowed(canUseCoachChat(normalizePlanTier(hasActiveTeamBilling ? "TEAM" : planTier)));
+          setPlan(normalizePlanTier(hasActiveTeamBilling ? "TEAM" : planTier));
         }
 
         const email = String(
@@ -1247,6 +1249,7 @@ const unreadChatCount = chatConversations.reduce(
           title="Recruiting Tool"
           description="Use this tool to better understand your recruiting level, best opportunities, and where you match."
           href="/dashboard/player/recruiting-tool"
+          disabled={!advancedAllowed}
         />
 
         <DashboardCard
@@ -1259,12 +1262,14 @@ const unreadChatCount = chatConversations.reduce(
           title="Suggested Programs"
           description="View ScoutLine-recommended college programs based on your profile, metrics, academics, and recruiting fit."
           href="/dashboard/player/suggested-programs"
+          disabled={!advancedAllowed}
         />
 
         <DashboardCard
           title="Target Programs"
           description="View and manage the college programs you saved from search."
           href="/dashboard/player/target-programs"
+          disabled={!advancedAllowed}
         />
 
         <DashboardCard
