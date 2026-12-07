@@ -286,6 +286,8 @@ model PlayerProfile {
   playerBillingStatus     String                 @default("Active")
   playerPlanTier          Plan                   @default(REDSHIRT)
   requestedPlayerPlanTier Plan?
+  signupAlertPlan         Plan?
+  signupAlertSentAt       DateTime?
   playerCancelEffectiveAt DateTime?
   playerCancelRequestedAt DateTime?
   coachInvites            CoachInvite[]
@@ -309,6 +311,7 @@ model PlayerProfile {
   @@index([email])
   @@index([ownerTeamId])
   @@index([playerPlanTier])
+  @@index([signupAlertSentAt, signupAlertPlan, createdAt])
 }
 
 model PlayerPlanUpgrade {

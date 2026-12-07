@@ -200,6 +200,7 @@ export async function POST(req: Request) {
               hasActiveTeamBilling: false,
               billingConflictFlag: false,
               playerPlanTier: "REDSHIRT",
+              signupAlertPlan: planEnum,
               requestedPlayerPlanTier: planEnum === "REDSHIRT" ? null : planEnum,
               playerBillingCadence: "monthly",
               playerBillingStatus:

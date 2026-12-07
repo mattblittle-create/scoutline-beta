@@ -6,6 +6,7 @@ import { slugifyName, generateUniqueSlug } from "@/lib/slug";
 import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { registeredVideoEdits } from "@/lib/playerVideoUploads";
 import { playerProfileEditors } from "@/lib/playerProfileAccess";
+import { deliverPlayerSignupAlert } from "@/lib/playerSignupAlerts";
 
 /** ================================
  *  Enumerations / options (keep in sync with client)
@@ -1584,6 +1585,12 @@ try {
         });
       }
     } catch {}
+
+    try {
+      await deliverPlayerSignupAlert({ userId: userRow.id });
+    } catch {
+      console.error("PLAYER_SIGNUP_ALERT_PENDING: retained for retry");
+    }
 
     return NextResponse.json(
       {
