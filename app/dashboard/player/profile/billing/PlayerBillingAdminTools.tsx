@@ -1,3 +1,5 @@
+// app/dashboard/player/profile/billing/PlayerBillingAdminTools.tsx
+
 "use client";
 
 import React, { useMemo, useState } from "react";
@@ -11,22 +13,24 @@ type Props = {
   currentPlan: string; // "REDSHIRT" | "WALK_ON" | "ALL_AMERICAN"
   currentCadence: "monthly" | "annual";
   derivedStatus: "Active" | "PastDue" | "Canceled" | "Trial" | string;
+  canSetPlan?: boolean;
 };
 
 const PLAN_OPTIONS = [
   { value: "REDSHIRT", label: "Redshirt — FREE" },
-  { value: "WALK_ON", label: "Walk-On — $24.95/mo ($265/yr)" },
-  { value: "ALL_AMERICAN", label: "All-American — $49.95/mo ($510/yr)" },
+  { value: "WALK_ON", label: "Walk-On — $24.95/mo" },
+  { value: "ALL_AMERICAN", label: "All-American — $49.95/mo" },
 ] as const;
 
 const CADENCE_OPTIONS = [
   { value: "monthly", label: "Monthly" },
-  { value: "annual", label: "Annually" },
+  // Annual disabled per underwriting. Keep code nearby for future reactivation.
+  // { value: "annual", label: "Annually" },
 ] as const;
 
 export default function PlayerBillingAdminTools(props: Props) {
   const [plan, setPlan] = useState(props.currentPlan);
-  const [cadence, setCadence] = useState<"monthly" | "annual">(props.currentCadence);
+  const [cadence] = useState<"monthly" | "annual">("monthly");
 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -47,7 +51,7 @@ export default function PlayerBillingAdminTools(props: Props) {
         body: JSON.stringify({
           playerProfileId: props.playerProfileId,
           planTier: plan,
-          billingCadence: cadence,
+          billingCadence: "monthly",
         }),
       });
 
@@ -112,6 +116,7 @@ export default function PlayerBillingAdminTools(props: Props) {
           <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Plan Tier</div>
           <select
             value={plan}
+            disabled={!props.canSetPlan}
             onChange={(e) => setPlan(e.target.value)}
             style={{
               marginTop: 6,
@@ -136,8 +141,8 @@ export default function PlayerBillingAdminTools(props: Props) {
         <div style={{ padding: 12, border: "1px solid #e5e7eb", borderRadius: 12 }}>
           <div style={{ color: "#64748b", fontSize: 12, fontWeight: 800 }}>Billing Cadence</div>
           <select
-            value={cadence}
-            onChange={(e) => setCadence(e.target.value as any)}
+            value="monthly"
+            disabled
             style={{
               marginTop: 6,
               width: "100%",
@@ -186,7 +191,7 @@ export default function PlayerBillingAdminTools(props: Props) {
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", marginTop: 12 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button
+          {props.canSetPlan && <button
             type="button"
             onClick={onSave}
             disabled={busy}
@@ -201,7 +206,7 @@ export default function PlayerBillingAdminTools(props: Props) {
             }}
           >
             {busy ? "Saving…" : "Save Plan"}
-          </button>
+          </button>}
 
           {msg ? <span style={{ color: msg === "Saved!" ? "#15803d" : "#b91c1c", fontWeight: 800 }}>{msg}</span> : null}
         </div>

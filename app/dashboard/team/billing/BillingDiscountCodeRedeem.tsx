@@ -12,6 +12,8 @@ export default function BillingDiscountCodeRedeem(props: {
   targetId: string;
   planTier: string;
   cadence: string;
+  preview?: boolean;
+  onPreview?: (quote: { code: string; discountAmountCents: number; totalCents: number } | null) => void;
   current?: { code: string; type: string; value: number; endsAt?: string | null } | null;
 }) {
   const [code, setCode] = useState("");
@@ -26,6 +28,7 @@ export default function BillingDiscountCodeRedeem(props: {
 
   async function redeem() {
     setMsg(null);
+    props.onPreview?.(null);
     const c = code.trim().toUpperCase();
     if (!c) return setMsg("Enter a code.");
 
@@ -40,10 +43,15 @@ export default function BillingDiscountCodeRedeem(props: {
           targetId: props.targetId,
           planTier: props.planTier,
           cadence: props.cadence,
+          preview: props.preview,
         }),
       });
       const json = await res.json();
       if (!res.ok || !json?.ok) return setMsg(json?.error || "Redeem failed");
+      if (props.preview) {
+        props.onPreview?.(json.quote);
+        return setMsg("Discount preview. Your current plan and discount are unchanged.");
+      }
       window.location.reload();
     } catch (err: any) {
       setMsg(err?.message || "Request failed");
@@ -84,8 +92,11 @@ export default function BillingDiscountCodeRedeem(props: {
           <span style={{ fontSize: 12, color: "#64748b", fontWeight: 800 }}>Redeem code</span>
           <input
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="Enter code (e.g., BATT26)"
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              props.onPreview?.(null);
+            }}
+            placeholder="Enter code (e.g., CODE1234)"
             style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid #d1d5db", width: 260 }}
             disabled={busy}
           />
@@ -104,12 +115,12 @@ export default function BillingDiscountCodeRedeem(props: {
             cursor: busy ? "not-allowed" : "pointer",
           }}
         >
-          {busy ? "Applying…" : "Apply Code"}
+          {busy ? "Checking…" : props.preview ? "Preview Code" : "Apply Code"}
         </button>
 
         <button
           onClick={remove}
-          disabled={busy || !props.current?.code}
+          disabled={busy || props.preview || !props.current?.code}
           style={{
             padding: "10px 12px",
             borderRadius: 10,
